@@ -1,0 +1,150 @@
+{
+ "fill-specializations": [
+  {
+   "value": {
+    "linear-gradient": [
+     "srgb:0.65098,0.86275,1.00000,1.00000",
+     "srgb:0.18431,0.45490,0.87843,1.00000"
+    ],
+    "orientation": {
+     "start": {
+      "x": 0.5,
+      "y": 0
+     },
+     "stop": {
+      "x": 0.5,
+      "y": 1
+     }
+    }
+   }
+  },
+  {
+   "appearance": "dark",
+   "value": {
+    "linear-gradient": [
+     "srgb:0.13333,0.21961,0.37255,1.00000",
+     "srgb:0.03922,0.06275,0.12549,1.00000"
+    ],
+    "orientation": {
+     "start": {
+      "x": 0.5,
+      "y": 0
+     },
+     "stop": {
+      "x": 0.5,
+      "y": 1
+     }
+    }
+   }
+  }
+ ],
+ "groups": [
+  {
+   "name": "paw",
+   "layers": [
+    {
+     "image-name": "00.svg",
+     "name": "paw0",
+     "glass": false
+    },
+    {
+     "image-name": "01.svg",
+     "name": "paw1",
+     "glass": true
+    },
+    {
+     "image-name": "02.svg",
+     "name": "paw2",
+     "glass": true
+    },
+    {
+     "image-name": "03.svg",
+     "name": "paw3",
+     "glass": true
+    }
+   ],
+   "lighting": "individual",
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.4
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": false,
+    "value": 0.5
+   }
+  },
+  {
+   "name": "art",
+   "layers": [
+    {
+     "image-name": "10.svg",
+     "name": "art0",
+     "glass": false
+    },
+    {
+     "image-name": "11.svg",
+     "name": "art1",
+     "glass": true
+    }
+   ],
+   "lighting": "individual",
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.4
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": false,
+    "value": 0.5
+   }
+  },
+  {
+   "name": "pill",
+   "layers": [
+    {
+     "image-name": "20.svg",
+     "name": "pill0",
+     "glass": true
+    }
+   ],
+   "lighting": "individual",
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.5
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": false,
+    "value": 0.5
+   }
+  },
+  {
+   "name": "glass",
+   "layers": [
+    {
+     "image-name": "30.svg",
+     "name": "glass0",
+     "glass": true
+    }
+   ],
+   "lighting": "individual",
+   "shadow": {
+    "kind": "neutral",
+    "opacity": 0.5
+   },
+   "specular": true,
+   "translucency": {
+    "enabled": true,
+    "value": 0.8
+   },
+   "blur-material": 0.5
+  }
+ ],
+ "supported-platforms": {
+  "circles": [
+   "watchOS"
+  ],
+  "squares": "shared"
+ }
+}

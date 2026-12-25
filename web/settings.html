@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:; img-src data:">
+<style>
+/* 설정 창 전체. 색은 여기서만 바꾼다 (light-dark()는 macOS 14 초기판의 웹뷰에 없다) */
+:root{color-scheme:light dark;
+  --wb:#fff;--side:#f2f5fa;--wi:#171a21;--ws:#5b6271;--wl:#e6e9f0;--fill:#eff2f7;--ac:#2160c6;--onac:#fff;--red:#c23a2c;--ok:#1d7a45;--yel:#ffd25a;
+  --navh:#e6ebf4;--navon:#fff;--rowh:#f3f7fe;--mute:#6a7181;--sw:#8b94a5;--segon:#fff;--dash:#8c97ab;--pick:#e1ecfd;--edge:#1a2a4a3d;--pop:#fff;
+  --num:ui-rounded,-apple-system,"Apple SD Gothic Neo","Hiragino Sans","PingFang SC",sans-serif;--txt:-apple-system,"Apple SD Gothic Neo","Hiragino Sans","PingFang SC",sans-serif}
+@media(prefers-color-scheme:dark){:root{
+  --wb:#191c24;--side:#13161d;--wi:#f0f2f7;--ws:#a7afbf;--wl:#2b303c;--fill:#262b37;--ac:#6ba2f8;--onac:#0c1424;--red:#ff8d7d;--ok:#6fd39a;
+  --navh:#20252f;--navon:#2a3040;--rowh:#20263a;--mute:#8f97a8;--sw:#616b80;--segon:#3b4457;--dash:#6f7a90;--pick:#24375c;--edge:#000000c0;--pop:#232834}.ask{--fill:#394152}}
+:root:lang(zh-Hant){--num:ui-rounded,-apple-system,"PingFang TC",sans-serif;--txt:-apple-system,"PingFang TC",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{display:grid;grid-template-columns:176px minmax(0,1fr);background:var(--wb);color:var(--wi);font:14px/1.4 var(--txt);-webkit-user-select:none;user-select:none;cursor:default}
+:lang(ko) body{word-break:keep-all}
+button,input{font:inherit;color:inherit;border:0;border-radius:0;outline:0}
+button{background:none;padding:0;white-space:nowrap}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+[hidden]{display:none!important}
+/* 옆 목록. 위쪽은 창 단추 자리 */
+.sd{background:var(--side);padding:46px 10px 14px;display:flex;flex-direction:column;gap:2px}
+.sd button{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:10px;color:var(--ws);font-weight:500}
+.sd svg{width:20px;height:20px;flex:none}
+.sd button:hover{background:var(--navh)}
+.sd button[aria-current]{background:var(--navon);color:var(--ac);font-weight:700;box-shadow:0 1px 3px #00000014}
+.mn{position:relative;display:flex;flex-direction:column;height:100%;min-width:0;overflow:hidden}
+.pn{display:contents}
+.bn{flex:none;margin:10px 24px 2px;padding:9px 14px;border-radius:10px;background:var(--fill);color:var(--red);font-weight:600}
+/* 섬: 창 위 끝에 붙어 칸마다 크기가 바뀐다 */
+.tp{flex:none;position:relative;transition:height .45s cubic-bezier(.3,1.1,.4,1)}
+.isl{position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:0;background:#000;border-radius:0 0 28px 28px;transition:width .45s cubic-bezier(.3,1.2,.45,1),height .45s cubic-bezier(.3,1.2,.45,1)}
+.isl::before,.isl::after,.hang::before,.hang::after{content:"";position:absolute;top:0;width:10px;height:10px}
+.isl::before,.hang::before{right:100%;background:radial-gradient(circle at 0 100%,transparent 9.5px,#000 10px)}
+.isl::after,.hang::after{left:100%;background:radial-gradient(circle at 100% 100%,transparent 9.5px,#000 10px)}
+.cl{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+.cl>div{position:absolute;top:0;left:50%;transform:translateX(-50%);color:#fff}
+.cl.in>div{animation:in .3s .08s both}
+@keyframes in{from{opacity:0;filter:blur(6px)}}
+.cl canvas,.cd canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cl .cd{border-radius:0!important}
+.tx,.say,.ib,.pet{z-index:1}
+.tx{position:absolute;left:26px;top:26px;width:56%}
+.tx .h{font-size:13px;color:#d3cedb}
+.tx .t{font:800 34px/1.15 var(--num);letter-spacing:-.02em;margin:3px 0 4px;font-variant-numeric:tabular-nums}
+.tx .t.m{font-size:26px}
+.tx .s{font-size:15px;color:#ece7f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx .s.w{white-space:normal}
+.ib{position:absolute;left:26px;bottom:16px;display:flex;gap:8px}
+.pill{height:30px;padding:0 13px;border-radius:10px;background:#ffffff2e;color:#fff;font-size:13px;font-weight:600}
+.pill[aria-pressed=true]{background:var(--yel);color:#33281a}
+.pet{position:absolute;right:24px;bottom:0;width:150px;height:92%}
+.say{position:absolute;left:24px;top:24px;width:58%;display:grid;gap:8px;justify-items:start}
+.say p{padding:9px 14px;border-radius:15px;line-height:1.4;background:#ffffff2e;border-bottom-left-radius:4px}
+.say p+p{background:#fff;color:#171a21;font-weight:600;border-radius:15px 15px 4px 15px;margin-left:14px}
+/* 내용 */
+.bd{flex:1;min-height:0;overflow-y:auto;padding:4px 24px 28px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}
+h1{font-size:19px;line-height:1.3}
+.pri{height:34px;padding:0 15px;border-radius:10px;background:var(--ac);color:var(--onac);font-weight:700}
+.sec{height:32px;padding:0 13px;border-radius:9px;background:var(--fill);font-weight:600}
+.pri:hover,.sec:hover{filter:brightness(1.06)}
+.sec[aria-pressed=true]{background:var(--pick);color:var(--ac)}
+button:disabled{opacity:.42}
+h2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 12px;min-height:30px;margin-top:10px;color:var(--ws);font-size:13px;font-weight:600}
+h2 span{font-weight:400}
+h2 button{color:var(--ac);font-weight:600;padding:6px 0 6px 8px}
+.rw{display:flex;align-items:center;gap:12px;border-top:1px solid var(--wl);min-height:50px;margin:0 -10px;padding:0 10px}
+.rw:has(.op:hover){background:var(--rowh)}
+.op{flex:1;min-width:0;display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:50px;padding:5px 0;text-align:start;white-space:normal}
+.op b{font:700 21px/1 var(--num);font-variant-numeric:tabular-nums}
+.op i{font-style:normal;font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.op small{display:block;font-size:12px;color:var(--ws)}
+.op em{font-style:normal;color:var(--ws);white-space:nowrap}
+.no .op b,.no .op i{color:var(--mute);font-weight:500}
+.sw{flex:none;position:relative;width:42px;height:25px;border-radius:99px;background:var(--sw);transition:background .2s}
+.sw::before{content:"";position:absolute;inset:-10px -6px}
+.sw::after{content:"";position:absolute;top:2.5px;left:2.5px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .2s}
+.sw[aria-checked=true]{background:var(--ac)}.sw[aria-checked=true]::after{left:19.5px}
+.sp{flex:none;width:42px}
+.ln{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--wl);min-height:48px;padding:6px 0;font-size:15px}
+.ln small{display:block;font-size:13px;color:var(--ws)}
+.rg{display:flex;gap:8px;align-items:center;flex:none}
+.st{display:inline-flex;align-items:center;height:32px;background:var(--fill);border-radius:10px;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st button{width:32px;height:32px;border-radius:10px;color:var(--ac);display:grid;place-items:center}
+.st svg,.ud svg{width:12px;height:12px;display:block}
+.st span{min-width:56px;text-align:center}:lang(en) .fm .st span{min-width:98px}:lang(zh) .fm .st span{min-width:76px}
+.sg{display:inline-flex;padding:3px;border-radius:11px;background:var(--fill)}
+.sg button{height:28px;padding:0 13px;border-radius:8px;color:var(--ws);font-weight:600}
+.sg button[aria-pressed=true]{background:var(--segon);color:var(--wi);box-shadow:0 1px 3px #0002}
+/* 고르는 단추와 그 위에 뜨는 것(목록·달력·확인 창). macOS의 기본 부품은 쓰지 않는다 */
+.dd{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 11px 0 12px;border-radius:9px;background:var(--fill);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.dd:hover{filter:brightness(1.06)}
+.dd svg{flex:none;width:11px;height:11px;color:var(--ws);transition:transform .2s}.dd .c{width:15px;height:15px;margin-left:-2px}
+.dd[aria-expanded=true]{background:var(--pick);color:var(--ac)}.dd[aria-expanded=true] svg{color:inherit}.dd[aria-expanded=true] svg:not(.c){transform:rotate(180deg)}
+.dd span{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl{position:fixed;inset:0;z-index:9}.pl:empty{display:none}
+.pp{position:absolute;overflow-y:auto;padding:6px;border-radius:15px;background:var(--pop);box-shadow:0 0 0 1px var(--wl),0 14px 36px #0000003d;animation:pop .18s cubic-bezier(.3,1.2,.45,1)}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+.pp::-webkit-scrollbar{width:12px}.pp::-webkit-scrollbar-thumb{border:4px solid transparent;border-radius:9px;background:var(--sw) padding-box}
+.opt{display:flex;align-items:center;gap:8px;width:100%;height:34px;padding:0 18px 0 9px;border-radius:10px;font-size:14px;font-weight:500}
+.opt::before{content:"";flex:none;width:14px;height:14px}
+.opt[aria-selected=true]{color:var(--ac);font-weight:700}.opt[aria-selected=true]::before{background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 7.500l3.500 3.500L12 3.500' fill='none' stroke='%23000' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.opt:focus{background:var(--ac);color:var(--onac);outline:0}
+.cal{width:276px;padding:2px 8px}
+.cal header{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.cal header b{font:700 16px var(--num)}
+.cal header button{width:34px;height:34px;border-radius:10px;color:var(--ac);display:grid;place-items:center}.cal header button:hover{background:var(--rowh)}
+.cal header svg{width:14px;height:14px}
+.cal div{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:24px repeat(6,33px);place-items:center}   /* 여섯 줄 높이로 두어 달을 넘겨도 크기가 그대로다 */
+.cal span{font-size:12px;color:var(--ws)}
+.day{width:32px;height:32px;border-radius:50%;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.day:hover{background:var(--rowh)}.day[aria-current]{box-shadow:inset 0 0 0 1.5px var(--ac);color:var(--ac)}
+.day[aria-pressed=true]{background:var(--ac);color:var(--onac)}
+.day[aria-disabled=true]{opacity:.38;font-weight:400;background:none}
+.pl.dim{display:grid;place-items:center;background:#0000006b}
+.ask{width:min(400px,88%);padding:22px 22px 18px;border-radius:22px;background:var(--pop);box-shadow:0 0 0 1px var(--wl),0 20px 60px #0006;animation:pop .22s cubic-bezier(.3,1.2,.45,1)}
+.ask h1+div{margin-top:12px}.ask p{margin:8px 0 20px;color:var(--ws)}.ask>div:last-child{display:flex;justify-content:flex-end;gap:8px}
+.bad{background:var(--red);color:var(--wb)}
+.nt{color:var(--ws);font-size:13px;margin-top:10px}
+.del{color:var(--red);font-weight:600;min-height:40px;margin-top:8px}
+/* 카드 시점: 창 위 끝에서 실제 카드가 순서대로 내려온다 */
+.tl{position:relative;display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;padding:0 24px 4px}
+.tlw{flex:none;position:relative}   /* 더 있는 쪽 끝에 그림자를 드리운다. 스크롤 막대는 없다 */
+.tlw::before,.tlw::after{content:"";position:absolute;z-index:2;top:0;bottom:0;width:22px;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(to right,var(--edge),transparent);-webkit-mask:linear-gradient(#000 60%,transparent)}
+.tlw::before{left:0}.tlw::after{right:0;transform:scaleX(-1)}
+.tlw.l::before,.tlw.r::after{opacity:1}
+.tl::-webkit-scrollbar{display:none}
+.co{flex:none;display:flex;flex-direction:column;align-items:center}
+.hgw{height:136px;position:relative}
+.hang{position:relative;background:#000}
+.pn.in .hang{animation:drop .4s cubic-bezier(.3,1.2,.45,1) both}
+@keyframes drop{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 -12px -4px -12px)}}
+.dot{width:100%;height:22px;position:relative}
+.dot::before{content:"";position:absolute;top:10px;left:-6px;right:-6px;height:2px;background:var(--wl)}
+.dot::after{content:"";position:absolute;top:5px;left:calc(50% - 6px);width:12px;height:12px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px var(--wb)}
+.ct{display:grid;gap:6px;justify-items:center}
+.rm{color:var(--ws);font-size:13px;min-height:30px;padding:0 8px;font-weight:600}
+.en{width:78px}.en .hgw{display:grid;align-items:end;justify-items:center;color:var(--ws);text-align:center;font-size:13px;line-height:1.35;padding:0 0 4px}
+.en .dot::after{background:var(--yel);box-shadow:0 0 0 4px var(--wb),0 0 0 6px var(--yel)}
+.ad{width:74px;min-height:62px;padding:0 9px;border-radius:14px;border:1.5px dashed var(--dash);color:var(--ac);font-size:13px;font-weight:600;line-height:1.3;margin-top:4px;white-space:normal}
+@media(max-width:760px){.tl{gap:8px}.dot::before{left:-4px;right:-4px}}
+/* 카드 한 장(alarm.html과 같은 크기와 글자). 바깥에서 줄여 쓴다 */
+.cd{position:absolute;top:0;left:0;transform-origin:0 0;overflow:hidden;color:#fff;font-family:var(--num)}
+.cd .t{position:relative;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.cd .s{position:relative;color:#ece7f0}
+.cd.ten{padding:52px 30px 0}.ten .t{font-size:40px;margin-bottom:6px}.ten .s{font-size:20px;max-width:200px}
+.cd.five{padding:56px 40px 0}.five .t{font-size:62px;margin-bottom:8px}.five .s{font-size:22px;max-width:370px}
+.cd.two,.cd.late{text-align:center;padding-top:282px}.two .t{font-size:76px;margin-top:6px}.late .t{font-size:62px;margin-top:6px;padding:7px 0;color:#ffb3a6}.two .s,.late .s{font-size:21px}
+.cd u{position:absolute;bottom:24px;left:0;right:0;text-decoration:none}.cd u i{display:inline-block;font-style:normal;margin:0 5px;padding:11px 30px;font-size:19px;font-weight:700;border-radius:12px;background:var(--yel);color:#33281a}.cd u i+i{background:#ffffff2b;color:#fff}
+.cd.ok{text-align:center;padding:74px 34px 0 176px}.ok .t{font-size:27px}.ok .s{font-size:17px;margin-top:6px}
+.cd.rest{padding:50px 0 0 24px}.rest .t{font-size:38px;margin:2px 0 4px}.rest .s{font-size:17px}
+/* 캐릭터 */
+.scn{display:flex;gap:8px;justify-content:center;align-items:center;margin:2px 0 12px;flex-wrap:wrap}
+.av{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.av button,.th button{display:grid;justify-items:center;align-content:start;gap:5px;font-size:13px;line-height:1.3;color:var(--ws);padding:5px 0;white-space:normal;border-radius:12px}
+.av i{width:62px;height:62px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font:700 24px var(--num);background:var(--fill);color:var(--ws)}
+.av canvas{width:62px;height:62px}
+.tabs{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--wl)}
+.key{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ws)}
+.key::before,.th i u{content:"";width:9px;height:9px;border-radius:50%;background:var(--yel);box-shadow:0 0 0 1.5px #0005}
+.th{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;margin-top:8px}
+.th i{position:relative;width:100%;max-width:66px;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--fill)}
+.th canvas{position:absolute;left:-12%;top:1%;width:124%;height:106%}
+.th i.bgs canvas{left:0;top:-75%;width:100%;height:175%}
+.th i u{position:absolute;right:5px;top:5px}
+[aria-pressed=true]>i{box-shadow:0 0 0 2px var(--wb),0 0 0 4.5px var(--ac)}
+.av [aria-pressed=true],.th [aria-pressed=true]{color:var(--wi);font-weight:700}
+/* AI 연결 */
+.on{display:inline-flex;gap:6px;align-items:center;color:var(--ok);font-weight:600;font-size:13px}
+.on::before,.sd u{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.on.old,.sd u{color:var(--red)}.sd u{margin-left:auto}
+.ex{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 10px}
+.ex button{padding:8px 13px;border-radius:99px;background:var(--fill);text-align:start;white-space:normal}
+.ex button[aria-pressed=true]{background:var(--pick);color:var(--ac);font-weight:600}
+/* 고치는 화면 */
+.ov:empty{display:none}
+.ov{position:absolute;inset:0;z-index:3;transition:top .45s cubic-bezier(.3,1.1,.4,1)}
+.sh{height:100%;background:var(--wb);display:flex;flex-direction:column;overflow-y:auto;animation:up .32s cubic-bezier(.3,1.05,.4,1) both}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.fm{flex:1 0 auto;display:flex;flex-direction:column;gap:14px;padding:10px 24px 6px}
+.big{display:grid;gap:6px;justify-items:start}
+.tm{display:flex;align-items:center;background:var(--fill);border-radius:16px;padding:4px 8px 4px 10px;font:800 50px/1.1 var(--num);font-variant-numeric:tabular-nums}
+.tm input{width:72px;height:60px;text-align:center;background:none;border-radius:10px;font-weight:800;-webkit-user-select:text;user-select:text}
+.tm input:focus{background:var(--pick);color:var(--ac);outline:0}
+.tm input::selection{background:transparent}
+.ud{display:grid;margin-left:6px}.ud button{width:28px;height:29px;display:grid;place-items:center;color:var(--ac);border-radius:8px}
+.nm{width:100%;font-size:19px;font-weight:600;border-bottom:2px solid var(--wl);background:none;padding:7px 2px;text-overflow:ellipsis;-webkit-user-select:text;user-select:text}
+.nm:focus{border-color:var(--ac);outline:0}
+::placeholder{color:var(--mute);opacity:1}
+.fl{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.fm:has(.fl>b:empty){gap:10px}.fl:has(>b:empty){margin-top:-4px}
+.fl:has(>b){padding-left:64px}   /* 줄이 넘어가도 이름표 오른쪽에서 이어진다 */
+.fl>b{min-width:54px;margin-left:-64px;color:var(--ws);font-weight:600;font-size:13px}
+.dy{min-width:38px;height:38px;border-radius:19px;background:var(--fill);color:var(--ws);font-weight:600}
+.dy[aria-pressed=true]{background:var(--ac);color:var(--onac)}
+.bt{flex:none;position:sticky;bottom:0;background:var(--wb)}   /* 안내와 단추는 늘 보인다 */
+.fn{padding:0 24px;font-size:13px;color:var(--ws)}.fn p{padding:3px 0}.fn .w{color:var(--red)}
+.ft{flex:none;position:sticky;bottom:0;display:flex;gap:8px;align-items:center;padding:10px 24px 18px;background:var(--wb)}
+.ft .del{margin:0 auto 0 0}.ft .pri:first-child{margin-left:auto}.ft .sec:first-child{margin-left:auto}
+/* 알려 주는 띠 */
+.tw{position:absolute;left:0;right:0;bottom:18px;z-index:5;display:flex;justify-content:center;pointer-events:none}
+.ov:not(:empty)~.tw{bottom:72px}
+.tw>div{pointer-events:auto;display:flex;gap:14px;align-items:center;max-width:92%;background:#1b2130;color:#fff;border-radius:14px;padding:9px 9px 9px 18px;box-shadow:0 0 0 1px #ffffff1c,0 8px 24px #0005;animation:up .3s both}
+.tw span{min-width:0;overflow-wrap:anywhere;padding:5px 9px 5px 0}
+.tw button{flex:none;height:34px;padding:0 13px;border-radius:9px;background:var(--yel);color:#33281a;font-weight:700}
+/* 소리 파일을 창 위로 끌어온 동안(앱이 body에 drop을 붙인다) */
+.drop::after{content:attr(data-drop);position:fixed;inset:10px;z-index:20;display:grid;place-items:center;border:3px dashed var(--ac);border-radius:16px;background:var(--wb);opacity:.96;color:var(--wi);font-size:19px;font-weight:700}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<nav class="sd"></nav>
+<main class="mn"><div class="tp"><div class="isl"><div class="cl"></div></div></div><div class="bn" role="alert" hidden></div><div class="pn"></div><div class="ov"></div><div class="tw" role="status"></div></main>
+<div class="pl"></div>
+<script src="cast.js"></script><script src="draw.js"></script><script src="bg.js"></script><script src="play.js"></script>
+<script>
+// 앱이 set(base64(JSON))로 지금 값을 모두 넘긴다. 누른 것은 {do: 이름, …}로 앱에 보내고, 앱은 적은 뒤 새 값을 다시 넘긴다
+// 넘어오는 것: s(settings.json 그대로), S(문구), lang, today, peek(노치 카드와 같은 다음 알람), ai{claude,codex,command: on·old·off}, week0(달력의 첫 요일. 0이 일요일), login, version, broken, sounds, mine(넣은 소리의 파일 이름), ringing(그 소리가 나는 중), blocked(macOS가 알림을 막음), go{n, pane, add, ask, updated}
+const $ = s => document.querySelector(s), nav = $('.sd'), mn = $('.mn'), tp = $('.tp'), isl = $('.isl'), cl = $('.cl'), bn = $('.bn'), pn = $('.pn'), ov = $('.ov'), tw = $('.tw'), pl = $('.pl');
+const W = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], KIND = { small: 'ten', large: 'five', center: 'two' }, SIZE = { ten: [480, 204], five: [820, 300], two: [640, 500], over: [640, 500], ok: [540, 204], peek: [600, 236] };
+const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ICON = { alarm: svg('<circle cx="12" cy="13.500" r="7"/><path d="M12 9.800v3.900l2.600 1.600M4 6.800 6.800 4.300M20 6.800l-2.800-2.500"/>'), cards: svg('<path d="M3 4.500h18M6 4.500v8a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4v-8M10 20h4"/>'), look: svg('<path d="M4.500 13V5.500L9 8h6l4.500-2.500V13c0 4-3.300 6.500-7.500 6.500S4.500 17 4.500 13z"/><path d="M9.300 12.500v.6M14.700 12.500v.6M11 15.800h2"/>'), ai: svg('<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4.500 3.500V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 11h.1M12 11h.1M16 11h.1"/>'), general: svg('<path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.600"/><circle cx="9" cy="16" r="2.600"/>') };
+const MINUS = svg('<path stroke-width="3.500" d="M4 12h16"/>'), PLUS = svg('<path stroke-width="3.500" d="M4 12h16M12 4v16"/>'), UP = svg('<path stroke-width="3.500" d="M4 16l8-8 8 8"/>'), DOWN = svg('<path stroke-width="3.500" d="M4 8l8 8 8-8"/>'), LEFT = svg('<path stroke-width="3" d="M15 4l-8 8 8 8"/>'), RIGHT = svg('<path stroke-width="3" d="M9 4l8 8-8 8"/>'), DATE = svg('<rect x="3.500" y="5" width="17" height="15.500" rx="3.500"/><path d="M3.500 10h17M8 2.800v4M16 2.800v4"/>').replace('<svg', '<svg class="c"');
+let P = null, S = {}, sent;
+const U = { pane: 'alarm', sc: 'ten', tab: 'item', say: 0, turn: 0, edit: null, hol: false, go: -1 };   // edit: {a 고치는 알람, from 열 때의 값, chk 앱이 알려 준 결과, keep 반복을 바꾸기 전의 값}
+
+const E = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const f = (k, v = {}) => Object.entries(v).reduce((t, [a, b]) => t.split(`{${a}}`).join(b), S[k] ?? k), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const pad = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const plus = n => { const d = new Date(P.today + 'T12:00'); d.setDate(d.getDate() + n); return iso(d); };
+const when = v => v === P.today ? S.today : v === plus(1) ? S.tomorrow : full(v);
+const full = v => { const d = new Date(v + 'T12:00'); return isNaN(d) ? v : new Intl.DateTimeFormat(P.lang, { month: 'short', day: 'numeric', weekday: 'short', ...(d - Date.now() > 300 * 864e5 && { year: 'numeric' }) }).format(d); };
+const days = l => ({ 'mon,tue,wed,thu,fri': S.weekdays, 'sat,sun': S.weekends, [W.join()]: S.everyday })[l.join()] || l.map(d => S.wd.split(' ')[W.indexOf(d)]).join('·');
+const ago = l => [l.some(x => x.lead) && f('lead', { n: l.filter(x => x.lead).map(x => x.lead).join('·') }), l.some(x => !x.lead) && S.lead0].filter(Boolean).join('·');
+const few = l => l.slice(0, 2).map(when).join(', ') + (l.length > 2 ? ' …' : '');
+const name = a => a.name || S.report, isNow = a => a.date + ' ' + a.time <= P.today + ' ' + hm(new Date());
+
+// 조각
+const step = (v, k, dn, up, label) => `<span class="st" role="group" aria-label="${E(label)}"><button data-a="${k}:-1" data-r ${dn ? '' : 'disabled'} aria-label="${E(S.less)}">${MINUS}</button><span>${v}</span><button data-a="${k}:1" data-r ${up ? '' : 'disabled'} aria-label="${E(S.more)}">${PLUS}</button></span>`;
+const sw = (on, k, label) => `<button class="sw" role="switch" aria-checked="${!!on}" data-a="${k}" aria-label="${E(label)}"></button>`;
+const seg = (o, cur, k, label) => `<span class="sg" role="group" aria-label="${E(label)}">${o.map(([v, t]) => `<button data-a="${k}:${v}" aria-pressed="${v === cur}">${E(t)}</button>`).join('')}</span>`;
+const OPT = {};   // 고르는 단추마다 무엇을 띄울지: 목록 {o, cur}, 달력 {v, ok(고를 수 있는 날인가)}
+const drop = (k, label, text, left, right) => `<button class="dd" data-a="pop:${k}" aria-haspopup="${right ? 'listbox' : 'dialog'}" aria-expanded="false" aria-label="${E(label + ', ' + text)}">${left}<span>${E(text)}</span>${right}</button>`;
+const sel = (o, cur, k, label) => { OPT[k] = { o, cur, label }; return drop(k, label, o.find(x => x[0] === cur)?.[1] ?? cur, '', DOWN); };
+const pick = (v, k, label, ok = () => true) => { OPT[k] = { v, label, ok: d => d >= P.today && ok(d) }; return drop(k, label, full(v), DATE, ''); };
+const line = (t, right, small) => `<div class="ln"><div>${E(t)}${small ? `<small>${E(small)}</small>` : ''}</div>${right}</div>`;
+const btn = (t, k, cls = 'sec', more = '') => `<button class="${cls}" data-a="${k}" ${more}>${E(t)}</button>`;
+
+// 캐릭터 그림. 화면을 다시 그려도 같은 그림은 하던 움직임을 이어 간다
+const art = w => ({ who: w, coat: 0, item: 'none', bg: 'auto', ...P.s.look.each[w] }), ids = Object.keys(CAST), who = () => P.s.look.who === 'random' ? ids[U.turn % ids.length] : P.s.look.who;
+const cv = (scene, a) => `<canvas data-p="${E(JSON.stringify({ scene, ...a }))}" aria-hidden="true"></canvas>`;
+let plays = [];
+const mount = el => { for (const c of el.querySelectorAll('canvas[data-p]')) { const p = c.dataset.p, w = c.clientWidth + 'x' + c.clientHeight, old = plays.find(x => x.p === p && x.w === w && !x.c.isConnected); if (old) { c.replaceWith(old.c); continue; } const { scene, who, ...o } = JSON.parse(p); plays.push({ c, p, w, play: PLAY.play(c, who, scene, o) }); } plays = plays.filter(x => x.c.isConnected || x.play.stop()); };
+/// 실제 카드 한 장을 k배로
+const card = (sc, k, lead, a) => {
+  const [w, h] = SIZE[sc], what = '15:00 ' + S.report, r = h > 400 ? 46 : 36;
+  const [t, s] = { ten: [f('min_before', { n: lead ?? 10 }), what], five: [f('min_before', { n: lead ?? 5 }), f('five_sub', { what })], two: [lead === 0 ? S.now : `${lead ?? 2}:00`, what], over: [f('over_t', { n: 3 }), f('over_s', { what })], ok: [f('ok_t', { what }), f('ok_next', { time: '22:00' })], peek: [f('dur_min', { m: 52 }), what] }[sc], v = { over: 'late', peek: 'rest' }[sc] || sc;
+  return `<div class="cd ${v}" aria-hidden="true" style="width:${w}px;height:${h}px;transform:scale(${k});border-radius:0 0 ${r}px ${r}px">${cv(v, a)}<div class="t">${E(t)}</div><div class="s">${E(s)}</div>${h > 400 ? `<u><i>${E(S.done_btn)}</i><i>${E(S.snooze_btn)}</i><i>${E(S.fold_btn)}</i></u>` : ''}</div>`;
+};
+
+// 섬에 담을 것: [너비, 높이, 안쪽]. 쉬는 캐릭터는 높이 200으로 그려 줄인다: 귀와 모자가 위에 닿지 않게
+function top_(wide) {
+  const w0 = Math.min(520, wide - 24), a = P.peek.look, rest = (w, h) => { const k = h / 200; return `<div style="position:absolute;width:${w / k}px;height:200px;transform:scale(${k});transform-origin:0 0">${cv('rest', a)}</div>`; }, pet = w => `${rest(w, 172)}<button class="pet" data-a="pet" aria-label="${E(S['c_' + a.who])}"></button>`;
+  const text = (h, t, s, m = 'm') => `<div class="tx"><div class="h">${E(h)}</div><div class="t ${m}">${t}</div><div class="s ${m && 'w'}">${E(s)}</div></div>`;
+  if (U.edit) {
+    const c = U.edit.chk, h = innerHeight < 560 || U.edit.a.reminders ? 116 : 172; if (!c) return [w0, h, rest(w0, h)];   // 낮은 창이거나 카드를 따로 정하면 고칠 칸에 자리를 내준다
+    const [t, s] = c.never ? [S.ed_never, S[c.never]] : [c.now ? S.now : `${when(c.day)} ${c.time}`, c.card ? f('ed_first', { kind: S['st_' + c.card] }) : S.ed_bar];
+    return [w0, h, rest(w0, h) + text(S.ed_save, E(t), s)];
+  }
+  if (U.pane === 'alarm') {
+    const n = P.peek.rows[0], h = P.peek.quiet || (P.peek.off ? n ? S.off_next : S.off : n ? S.peek_next : '');
+    return [w0, 172, (n ? text(h, `<span data-until="${n.target}"></span>`, `${n.day || S.today} ${n.time} ${n.label}`, '') : text(h, E(S.peek_none), S.hint_new)) + pet(w0) + `<div class="ib">${btn(S.quiet_1h, 'quiet', 'pill', `aria-pressed="${!!P.peek.quiet}"`)}${btn(S.off, 'off', 'pill', `aria-pressed="${P.peek.off}"`)}</div>`];
+  }
+  if (U.pane === 'look') { const [w, h] = SIZE[U.sc], k = Math.min(1, Math.min(560, wide - 24) / w, 208 / h); return [w * k, h * k, card(U.sc, k, undefined, art(who()))]; }
+  if (U.pane === 'ai') return [Math.min(540, wide - 24), 172, `<div class="say" role="status"><p>${E(S['say' + U.say])}</p><p>${E(f('reply' + U.say, { time: U.at }))}</p></div>` + pet(Math.min(540, wide - 24))];
+  if (U.pane === 'general') return [w0, 172, text('', S.app, P.version, '') + pet(w0)];
+  return [0, 0, ''];
+}
+
+// 칸
+const row = a => { const small = [a.reminders && (a.reminders.length ? f('cards_at', { list: ago(a.reminders) }) : S.cards_no), a.skip?.length && f('skips', { list: few(a.skip) }), a.by === 'cli' && S.by_cli].filter(Boolean).join(', ');
+  return `<div class="rw ${a.date ? isNow(a) ? 'no' : '' : a.on ? '' : 'no'}" role="listitem"><button class="op" data-a="open:${E(a.id)}"><b>${E(a.time)}</b><span><i>${E(name(a))}</i>${small ? `<small>${E(small)}</small>` : ''}</span><em>${E(a.date ? when(a.date) : days(a.days))}</em></button>${a.date ? '<span class="sp"></span>' : sw(a.on, 'on:' + E(a.id), `${a.time} ${name(a)}`)}</div>`; };
+const PANE = {
+  alarm() {
+    const one = P.s.oneoff, wk = P.s.recurring, h = P.s.holidays, off = few(h) || S.holidays_none, list = (l, none) => l.length ? `<div role="list">${l.map(row).join('')}</div>` : `<p class="nt">${E(none)}</p>`;
+    return `<div class="bd"><div class="hd"><h1>${E(S.p_alarm)}</h1>${btn(S.new_alarm, 'new', 'pri')}</div><h2>${E(S.one_day)}</h2>${list(one, S.oneoff_empty)}<h2>${E(S.weekly)}<span>${E(S.holidays)}: ${E(off)}${btn(S.edit, 'hol', '', `aria-label="${E(S.holidays + ' ' + S.edit)}"`)}</span></h2>${list(wk, S.recurring_empty)}</div>`;
+  },
+  cards() {
+    const l = P.s.reminders, k = .24;   // 처음 세 장이 보통 창에 꼭 맞는 크기. 더 늘리면 옆으로 넘긴다
+    const center = [P.s, ...P.s.recurring, ...P.s.oneoff].some(x => x.reminders?.some(r => r.kind === 'center'));
+    return `<div class="tlw"><div class="tl">${l.map((x, i) => { const sc = KIND[x.kind], [w, h] = SIZE[sc], r = h > 400 ? 12 : 10; return `<div class="co"><div class="hgw"><div class="hang" style="width:${w * k}px;height:${h * k}px;border-radius:0 0 ${r}px ${r}px">${card(sc, k, x.lead, art(who()))}</div></div><div class="dot"></div><div class="ct">${lead(l, i)}</div></div>`; }).join('')}<div class="co en"><div class="hgw"><span>${E(S.alarm_at)}</span></div><div class="dot"></div>${l.length < 5 && more(l) ? btn(S.rem_add, 'add', 'ad') : ''}</div></div></div>
+    <div class="bd">${l.length ? '' : `<p class="nt">${E(S.rem_empty)}</p>`}${center ? `<h2>${E(S.st_center)}</h2>${line(S.overdue, step(f('mins', { n: P.s.overdue }), 'num:overdue', P.s.overdue > 1, P.s.overdue < 60, S.overdue))}${line(S.dim, sw(P.s.dim, 'flip:dim', S.dim))}${line(S.repeat, sw(P.s.again, 'flip:repeat', S.repeat), S.repeat_cap)}` : ''}
+    <h2>${E(S.cards_all)}</h2>${line(S.sound, `<span class="rg">${P.s.sound === 'off' ? '' : btn(P.ringing ? S.ring_stop : S.ring, 'ring')}${sel([['off', cap(S.off_word)], ...(P.mine || P.s.sound === 'mine' ? [['mine', P.mine || S.snd_mine]] : []), ['mac', S.snd_mac], ...P.sounds.map(v => [v, v])], P.s.sound, 'sound', S.sound)}</span>`)}${line(S.snd_mine, btn(S.snd_file, 'file'), S.snd_mine_cap)}${line(S.banner, `<span class="rg">${P.blocked ? btn(S.banner_set, 'web:notifications') : ''}${sw(P.s.banner, 'flip:banner', S.banner)}</span>`, P.blocked ? S.banner_no : S.banner_cap)}${line(S.screens, seg([['all', S.screens_all], ['main', S.screens_main]], P.s.screens, 'screens', S.screens))}${line(S.group, step(f('mins', { n: P.s.group }), 'num:group', P.s.group > 0, P.s.group < 60, S.group), P.s.group ? f('group_cap', { n: P.s.group }) : S.group_off)}</div>`;
+  },
+  look() {
+    const w = P.s.look.who, m = art(w), th = (k, v, t, a, at, own) => `<button data-a="look:${k}:${v}" aria-pressed="${String(k === 'coat' ? m.coat + 1 : m[k]) === String(v)}"><i ${k === 'bg' ? 'class="bgs"' : ''}>${cv(k === 'bg' ? 'ten' : 'hi', { ...m, bg: '', ...a, at, ...(k === 'bg' && { empty: 1 }) })}${own ? '<u></u>' : ''}</i>${E(t)}</button>`;
+    const grid = { coat: () => [1, 2, 3].map(n => th('coat', n, S[`coat_${w}_${n - 1}`], { coat: n - 1, item: 'none' }, 1)), bg: () => Object.keys(BG).map(v => th('bg', v, S['b_' + v], { bg: v }, 1)), item: () => ['none', ...CAST[w].own, ...ITEMS.slice(1)].map(v => th('item', v, S['i_' + v], { item: v }, 0, CAST[w].own.includes(v))) };
+    return `<div class="bd"><div class="scn">${sel(Object.keys(SIZE).map(k => [k, S['sc_' + k]]), U.sc, 'scene', S.l_scene)}${U.sc === 'peek' ? '' : btn(S.l_try, 'show')}</div><div class="av" role="group" aria-label="${E(S.p_look)}">${ids.map(i => `<button data-a="look:who:${i}" aria-pressed="${w === i}"><i>${cv('mini', { ...art(i), bg: '', at: 0 })}</i>${E(S['c_' + i])}</button>`).join('')}<button data-a="look:who:random" aria-pressed="${w === 'random'}"><i>?</i>${E(S.c_random)}</button></div>
+    <div class="tabs">${w === 'random' ? `<p class="nt" style="margin:0">${E(S.l_random)}</p>` : seg([['coat', S.l_coat], ['item', S.l_item], ['bg', S.l_bg]], U.tab, 'tab', S['c_' + w]) + (U.tab === 'item' ? `<span class="key">${E(f('l_own', { name: S['c_' + w] }))}</span>` : '')}</div>${w === 'random' ? '' : `<div class="th">${grid[U.tab]().join('')}</div>`}</div>`;
+  },
+  ai: () => `<div class="bd"><h2>${E(S.ai_try)}</h2><div class="ex">${[1, 2, 3].map(i => `<button data-a="say:${i}" aria-pressed="${U.say === i}">${E(S['say' + i])}</button>`).join('')}</div><h2>${E(S.ai_on)}</h2>${['claude', 'codex', 'command'].map(k => { const st = P.ai[k], b = (t, a, cls) => btn(t, a + k, cls, `aria-label="${E(S['ai_' + k] + ' ' + t)}"`); return line(S['ai_' + k], `<span class="rg">${st === 'off' ? '' : `<span class="on ${st}">${E(S['ai_state_' + st])}</span>`}${st === 'old' ? b(S.ai_update, 'aiup:', 'pri') : ''}${b(S[st === 'off' ? 'ai_on' : 'ai_off'], 'ai:', 'sec')}</span>`, st === 'old' && S.ai_old_cap); }).join('')}${line(S.ai_other, btn(S.ai_copy, 'copy'), S.ai_other_cap)}<p class="nt">${E(S.ai_cap)}</p></div>`,
+  general: () => `<div class="bd"><h2>${E(S.basic)}</h2>${line(S.language, sel([['auto', S.lang_auto], ['en', 'English'], ['ko', '한국어'], ['ja', '日本語'], ['zh', '简体中文'], ['zh-Hant', '繁體中文']], P.s.lang, 'lang', S.language))}${line(S.login, sw(P.login, 'login', S.login))}${line(S.menu_time, sw(P.s.menuTime, 'flip:menutime', S.menu_time))}<h2>${E(S.about)}</h2>${newer()}${news()}${line(S.license, btn(S.view, 'web:license', 'sec', `aria-label="${E(S.license + ' ' + S.view)}"`), S.license_cap)}${btn(S.uninstall + '…', 'uninstall', 'del')}</div>`
+};
+
+// 새 버전 줄. U.up: 아직 안 봤으면 없음, wait 기다리는 동안의 문구, v 나온 버전, same 지금이 최신
+const news = () => line(S.news, sw(P.s.news, 'flip:news', S.news), S.news_cap);
+const newer = () => { const { v, wait, same } = U.up || (P.news ? { v: P.news } : {}), b = (t, k, cls, more = '') => btn(t, k, cls, `aria-label="${E(S.new_ver + ' ' + t)}" ${more}`);
+  return line(S.new_ver, `<span class="rg">${wait ? b(S[wait], 'upd', 'sec', 'aria-disabled="true"') : v ? b(S.upd_notes, 'web:releases', 'sec') + b(S.upd_go, 'upd:now', 'pri') : b(S.upd_check, 'upd', 'sec')}</span>`, f(v ? 'upd_new' : same ? 'upd_latest' : 'new_ver_cap', { v: v || P.version })); };
+
+// 카드 시점 목록. 규칙(Core.swift의 checkReminders)을 어기는 값은 고를 수 없게 한다
+const fits = l => { const c = l.filter(x => x.kind === 'center'); return l.every(x => x.lead <= 60 && x.lead >= (x.kind === 'center' ? 0 : 1)) && new Set(l.map(x => x.lead)).size === l.length && c.length < 2 && (!c[0] || l.every(x => x === c[0] || x.lead > c[0].lead)); };
+const edit = (l, i, v) => { const n = l.map((x, j) => j === i ? { ...x, ...v } : x); if (n[i].kind !== 'center' && !n[i].lead) n[i].lead = 1; return fits(n) ? n : null; };
+const more = l => { const top = Math.min(60, Math.max(5, ...l.map(x => x.lead)) + 5); for (let k = 0; k < 60; k++) { const n = [...l, { lead: top - k > 0 ? top - k : k + 1, kind: 'small' }].sort((a, b) => b.lead - a.lead); if (fits(n)) return n; } return null; };
+const moved = (l, i, d) => l[i].kind !== 'center' && !(l[i].lead + d) ? null : edit(l, i, { lead: l[i].lead + d });
+const lead = (l, i) => { const x = l[i], t = x.lead ? f(U.edit || /ko|ja/.test(P.lang) ? 'lead' : 'mins', { n: x.lead }) : S.lead0, kind = S['st_' + x.kind]; return `${step(E(t), 'lead:' + i, moved(l, i, -1), moved(l, i, 1), kind)}${sel(Object.keys(KIND).map(k => [k, S['st_' + k], k !== x.kind && !edit(l, i, { kind: k })]), x.kind, 'kind:' + i, S.card_size)}${btn(S.rm, 'rm:' + i, 'rm', `aria-label="${E(`${t} ${kind}, ${S.rm}`)}"`)}`; };
+const list = () => U.edit ? U.edit.a.reminders : P.s.reminders;
+const setList = l => { if (!l) return; if (U.edit) { U.edit.a.reminders = l; form(); check(); } else { P.s.reminders = l; render(); ask('reminders', { list: l }); } };
+
+// 이 알람만 건너뛸 날. 처음에는 다음에 울릴 날이 골라져 있어 「추가」만 누르면 다음 번을 건너뛴다
+const canSkip = (a, d) => a.days.includes(W[(new Date(d + 'T12:00').getDay() + 6) % 7]) && !a.skip?.includes(d);
+const skipDate = a => { if (U.sdate) return U.sdate; for (let n = 0; n < 400; n++) if (canSkip(a, plus(n))) return plus(n); return P.today; };
+const skips = a => `<div class="fl"><b>${E(S.f_skip)}</b>${pick(skipDate(a), 'sdate', S.f_skip + ', ' + S.f_date, d => canSkip(a, d))}${btn(S.new, 'sadd', 'sec', `aria-label="${E(S.f_skip + ', ' + S.new)}" ${canSkip(a, skipDate(a)) ? '' : 'disabled'}`)}${(a.skip || []).map(d => btn(when(d) + ' ×', 'srm:' + d, 'sec', `aria-label="${E(when(d) + ', ' + S.rm)}"`)).join('')}</div>`;
+
+// 고치는 화면
+function form() {
+  const e = U.edit, a = e.a, l = a.reminders, [h, m] = a.time.split(':'), t = (k, v, max, label) => `<input data-t="${k}" data-c="t:${k}" value="${v}" maxlength="2" inputmode="numeric" role="spinbutton" aria-label="${E(label)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${+v}" autocomplete="off">`;
+  put($('.fm'), `<div class="big"><div class="tm">${t('h', h, 23, S.hour)}<span aria-hidden="true">:</span>${t('m', m, 59, S.minute)}<span class="ud"><button data-a="time:1" data-r aria-label="${E(S.more)}">${UP}</button><button data-a="time:-1" data-r aria-label="${E(S.less)}">${DOWN}</button></span></div><input class="nm" data-c="name" value="${E(a.name || '')}" maxlength="200" spellcheck="false" placeholder="${E(S.f_name)}" aria-label="${E(S.f_name)}"></div>
+  <div class="fl"><b>${E(S.f_repeat)}</b>${seg([['w', S.weekly], ['d', S.one_day]], a.date ? 'd' : 'w', 'mode', S.f_repeat)}${a.date ? '' : [['weekdays', W.slice(0, 5)], ['everyday', W]].map(([k, d]) => btn(S[k], 'days:' + d, 'sec', `aria-pressed="${a.days.join() === d.join()}"`)).join('')}</div>
+  <div class="fl"><b>${E(S[a.date ? 'f_date' : 'f_days'])}</b>${a.date ? `${seg([[P.today, S.today], [plus(1), S.tomorrow]], a.date, 'date', S.f_date)}${pick(a.date, 'date', S.f_date)}` : W.map((d, i) => btn(S.wd.split(' ')[i], 'day:' + d, 'dy', `aria-pressed="${a.days.includes(d)}"`)).join('')}</div>
+  ${e.from && !a.date ? skips(a) : ''}
+  <div class="fl"><b>${E(S.f_cards)}</b>${seg([[0, f('own_no', { list: ago(P.s.reminders) || S.cards_no })], [1, S.own_yes]], l ? 1 : 0, 'own', S.f_cards)}</div>
+  ${l ? l.map((x, i) => `<div class="fl"><b></b>${lead(l, i)}</div>`).join('') + (l.length < 5 && more(l) ? `<div class="fl"><b></b>${btn(S.rem_add, 'add')}</div>` : '') : ''}`);
+}
+function foot() {
+  const { a, from, chk: c = {}, busy } = U.edit;
+  put($('.fn'), (c.warn ? `<p class="w">${E(c.warn)}</p>` : '') + (c.note ? `<p>${E(c.note)}</p>` : ''));
+  put($('.ft'), `${from ? btn(S.delete, 'del', 'del') : ''}${btn(S.cancel, 'cancel')}${c.never === 'ed_past' ? btn(S.past_yes, 'late', 'pri', busy ? 'disabled' : '') : btn(S.save, 'save', 'pri', busy || !a.date && !a.days.length ? 'disabled' : '')}`);
+}
+let seq = 0;
+async function check() { const e = U.edit, n = ++seq; foot(); const r = await ask('check', { alarm: e.a }); if (n === seq && U.edit === e && !r.error) { e.chk = r; e.min = hm(new Date()); island(); foot(); } return r; }
+function start(a, from) { U.hol = false; U.sdate = ''; U.edit = { a: structuredClone(a), from, keep: {} }; toast(); render(); check(); const h = $('[data-t=h]'); h.focus(); h.select(); }
+async function save() {
+  const e = U.edit; if (!e || e.busy || !e.a.date && !e.a.days.length) return;
+  e.busy = 1; const c = await check(); if (U.edit !== e) return;
+  const r = c.never === 'ed_past' ? { error: 1 } : await ask('save', { alarm: e.a, from: e.from });
+  e.busy = 0; if (U.edit !== e) return;
+  if (r.error) return foot();
+  U.edit = null; render(); toast(S[e.from ? 'saved' : 'added']);
+}
+/// 시각의 한 칸을 바꾼다. 다시 그리지 않아 쓰던 자리가 그대로다
+function time(k, v) { const [h, m] = U.edit.a.time.split(':'), t = pad(v); U.edit.a.time = k === 'h' ? `${t}:${m}` : `${h}:${t}`; $(`[data-t=${k}]`).setAttribute('aria-valuenow', v); check(); }
+
+const holidays = () => `<div class="fm"><div class="hd"><h1>${E(S.holidays)}</h1></div><p class="nt" style="margin:-12px 0 0">${E(S.holidays_cap)}</p><div class="fl">${pick(U.hdate, 'hdate', S.f_date, d => !P.s.holidays.includes(d))}${btn(S.new, 'hadd', 'sec', P.s.holidays.includes(U.hdate) ? 'disabled' : '')}</div><div role="list">${P.s.holidays.map(d => `<div class="ln" role="listitem"><div>${E(when(d))}</div>${btn(S.rm, 'hrm:' + E(d), 'sec', `aria-label="${E(when(d) + ', ' + S.rm)}"`)}</div>`).join('') || `<p class="nt" style="margin:0">${E(S.holidays_none)}</p>`}</div></div><div class="ft">${btn(S.done, 'hol', 'pri')}</div>`;
+
+// 단추 아래에 뜨는 목록과 달력, 가운데에 뜨는 확인 창. 한 번에 하나만 뜨고, 떠 있는 동안 뒤는 눌리지 않는다. 바깥을 누르거나 Esc면 닫힌다
+let pop = null;   // {k: OPT의 이름이나 bye, d: 달력에서 짚고 있는 날}
+const mid = () => pop.k === 'bye' || pop.k === 'hello';   // 창 한가운데에 뜨는 것
+const anchor = () => $(pop.k === 'bye' ? '[data-a=uninstall]' : `[data-a="pop:${pop.k}"]`);
+const POPS = {
+  list: ({ o, cur, label }) => `<div class="pp" role="listbox" aria-label="${E(label)}">${o.map(([v, t, no]) => `<button class="opt" role="option" tabindex="-1" data-a="take:${E(v)}" aria-selected="${v === cur}" ${no ? 'disabled' : ''}>${E(t)}</button>`).join('')}</div>`,
+  month({ v, label, ok }) {
+    const [y, m] = pop.d.split('-').map(Number), blank = (new Date(y, m - 1, 1).getDay() - P.week0 + 7) % 7, wd = S.wd.split(' '), title = d => E(new Intl.DateTimeFormat(P.lang, { year: 'numeric', month: 'long' }).format(new Date(y, m - 1 + d, 1))), to = (d, icon, no) => `<button data-a="month:${d}" data-r aria-label="${title(d)}" ${no ? 'disabled' : ''}>${icon}</button>`;
+    const day = (_, i) => { const d = `${pop.d.slice(0, 8)}${pad(i + 1)}`; return `<button class="day" data-a="take:${d}" tabindex="${d === pop.d ? 0 : -1}" aria-label="${E(full(d))}" aria-pressed="${d === v}" aria-disabled="${!ok(d)}" ${d === P.today ? 'aria-current="date"' : ''}>${i + 1}</button>`; };
+    return `<div class="pp" role="dialog" aria-label="${E(label)}"><div class="cal"><header>${to(-1, LEFT, pop.d.slice(0, 7) <= P.today.slice(0, 7))}<b role="status">${title(0)}</b>${to(1, RIGHT)}</header><div>${wd.map((_, i) => `<span aria-hidden="true">${E(wd[(P.week0 + i + 6) % 7])}</span>`).join('')}${'<i></i>'.repeat(blank)}${Array.from({ length: new Date(y, m, 0).getDate() }, day).join('')}</div></div></div>`;
+  },
+  bye: () => `<div class="ask" role="alertdialog" aria-modal="true" aria-label="${E(S.uninstall_q)}"><h1>${E(S.uninstall_q)}</h1><p>${E(S.uninstall_info)}</p><div>${btn(S.cancel, 'shut')}${btn(S.delete, 'bye', 'pri bad')}</div></div>`,
+  hello: () => `<div class="ask" role="dialog" aria-modal="true" aria-label="${E(S.hello_t)}"><h1>${E(S.hello_t)}</h1>${line(S.login, sw(P.login, 'login', S.login), S.hello_login)}${news()}<p class="nt">${E(S.hello_later)}</p><div>${btn(S.hello_go, 'shut', 'pri')}</div></div>`   // 처음 열 때 한 번
+};
+function open_(k) { pop = { k, d: OPT[k]?.v }; nav.inert = mn.inert = true; draw(); (pl.querySelector(k === 'bye' ? '[data-a=shut]' : '[aria-selected=true],[tabindex="0"]') || pl.querySelector('button')).focus(); }
+function shut() { if (!pop) return; const b = anchor(); pop = null; nav.inert = mn.inert = false; pl.classList.remove('dim'); put(pl, ''); b?.setAttribute('aria-expanded', false); b?.focus({ preventScroll: true }); }
+function draw() {
+  const b = anchor(), o = OPT[pop.k]; if (!b && pop.k !== 'hello') return shut();
+  pl.classList.toggle('dim', mid()); put(pl, (mid() ? POPS[pop.k] : o.o ? POPS.list : POPS.month)(o)); if (mid()) return;
+  b.setAttribute('aria-expanded', true);
+  // 아래에 자리가 모자라면 위로, 그래도 모자라면 창 안으로 밀어 넣는다. 맨 위 30은 창을 끄는 자리라 눌리지 않는다
+  const p = pl.firstChild, r = b.getBoundingClientRect(), end = innerHeight - 8; p.style.minWidth = r.width + 'px'; p.style.maxHeight = end - 30 + 'px';
+  const w = p.offsetWidth, h = p.offsetHeight, y = Math.min(end - h, r.bottom + 6 + h > end && r.top - 6 - h >= 30 ? r.top - 6 - h : r.bottom + 6);
+  p.style.top = y + 'px'; p.style.left = Math.max(8, r.left + w > innerWidth - 24 ? r.right - w : r.left) + 'px';
+}
+/// 달력에서 짚은 날을 옮긴다. 지난 날로는 가지 않는다
+function point(d) { d = iso(d); pop.d = d < P.today ? P.today : d; draw(); }
+function keys(e) {
+  const k = e.key, o = OPT[pop.k]; if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (k === 'Escape' || k === 'Tab' && o?.o) { e.preventDefault(); return shut(); }
+  if (o?.o) {
+    const l = [...pl.querySelectorAll('.opt:enabled')], i = l.indexOf(document.activeElement), s = k.length === 1 && k !== ' ' && [...l.slice(i + 1), ...l].find(b => b.innerText.toLowerCase().startsWith(k.toLowerCase()));   // 첫 글자로 찾기
+    const b = s || l[{ ArrowDown: Math.min(i + 1, l.length - 1), ArrowUp: Math.max(i - 1, 0), Home: 0, End: l.length - 1 }[k]]; if (b) { e.preventDefault(); b.focus(); }
+  } else if (o) {
+    const [y, m, d] = pop.d.split('-').map(Number), n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[k], p = { PageUp: -1, PageDown: 1 }[k]; if (!n && !p) return;
+    e.preventDefault(); point(n ? new Date(y, m - 1, d + n) : new Date(y, m - 1 + p, Math.min(d, new Date(y, m + p, 0).getDate()))); pl.querySelector('[tabindex="0"]').focus();
+  }
+}
+
+// 앱에 시킨다. 실패하면 까닭을 띄우고, 먼저 바꿔 보인 값을 되돌린다
+const ask = async (what, more) => { let r = {}; try { r = await webkit.messageHandlers.app.postMessage({ do: what, ...more }) || {}; } catch (e) { r = { error: String(e.message || e) }; } if (r.error) { load(sent); render(false); toast(r.error); } return r; };
+let tt; function toast(t, undo) { clearTimeout(tt); put(tw, t ? `<div><span>${E(t)}</span>${undo ? btn(S.undo, 'undo', '') : ''}</div>` : ''); if (t) tt = setTimeout(() => put(tw, ''), undo || t.length > 40 ? 7000 : 2800); }
+
+// 그리기. 같은 내용이면 건드리지 않아 스크롤과 움직임이 이어지고, 다시 그릴 때는 키보드 초점을 되돌린다
+const held = new WeakMap();
+function put(el, html) {
+  if (held.get(el) === html) return false; held.set(el, html);
+  const a = document.activeElement, key = el.contains(a) && (a.dataset.a ? `[data-a="${CSS.escape(a.dataset.a)}"]` : a.dataset.c ? `[data-c="${CSS.escape(a.dataset.c)}"]` : ''), y = el.querySelector('.bd')?.scrollTop, x = el.querySelector('.tl')?.scrollLeft;
+  el.innerHTML = html; if (y) { const b = el.querySelector('.bd'); if (b) b.scrollTop = y; } if (x) { const t = el.querySelector('.tl'); if (t) t.scrollLeft = x; }
+  mount(el); until(); if (key) el.querySelector(key)?.focus({ preventScroll: true }); return true;
+}
+let isl_ = '', pane_ = '';
+function edges() { const t = $('.tl'); if (!t) return; t.parentNode.classList.toggle('l', t.scrollLeft > 2); t.parentNode.classList.toggle('r', t.scrollLeft < t.scrollWidth - t.clientWidth - 2); }
+function island() {
+  const [w, h, html] = top_(mn.clientWidth), id = U.pane + !!U.edit + U.sc + U.turn, y = h ? h + 14 : 0;
+  tp.style.height = y + 'px'; ov.style.top = y + 'px';
+  isl.style.cssText = `width:${w || 120}px;height:${h}px;visibility:${h ? 'visible' : 'hidden'}`;
+  cl.classList.toggle('in', id !== isl_); isl_ = id;
+  put(cl, h ? `<div style="width:${w}px;height:${h}px">${html}</div>` : '');
+}
+/// sheet가 거짓이면 고치는 화면은 그대로 둔다. 앱이 새 값을 넘길 때 쓰던 글자(한글 조합)가 끊기지 않게
+function render(sheet = true) {
+  put(nav, ['alarm', 'cards', 'look', 'ai', 'general'].map(k => `<button data-a="pane:${k}" ${k === U.pane ? 'aria-current="page"' : ''}>${ICON[k]}${E(S['p_' + k])}${k === 'ai' && Object.values(P.ai).includes('old') ? `<u role="img" aria-label="${E(S.ai_state_old)}"></u>` : ''}</button>`).join(''));
+  bn.hidden = !P.broken; bn.textContent = P.broken ? S.broken : '';
+  island();
+  const fresh = pane_ !== U.pane; pn.classList.toggle('in', fresh); pn.inert = !!(U.edit || U.hol);
+  if (fresh) held.delete(pn), pn.textContent = ''; pane_ = U.pane; put(pn, PANE[U.pane]()); edges();
+  if (!sheet && U.edit) return void (pop && draw());
+  if (U.edit) { put(ov, `<div class="sh" role="dialog" aria-label="${E(S[U.edit.from ? 'edit' : 'new_alarm'])}"><div class="fm"></div><div class="bt"><div class="fn" role="status"></div><div class="ft"></div></div></div>`); form(); foot(); }
+  else if (U.hol) { put(ov, `<div class="sh" role="dialog" aria-label="${E(S.holidays)}"></div>`); put(ov.firstChild, holidays()); } else put(ov, '');
+  if (pop) draw();
+}
+const until = () => document.querySelectorAll('[data-until]').forEach(e => { const m = Math.max(0, Math.ceil((e.dataset.until - Date.now()) / 6e4)), h = m / 60 | 0, t = m < 60 ? f('dur_min', { m }) : h < 24 ? f('dur_hm', { h, m: m % 60 }) : f('dur_dh', { d: h / 24 | 0, h: h % 24 }); if (e.textContent !== t) e.textContent = t; });
+setInterval(() => { if (!P) return; until(); if (U.edit?.min && U.edit.min !== hm(new Date())) check(); }, 1000);
+
+const ACT = {
+  pop: (...k) => open_(k.join(':')), shut, month(d) { const [y, m] = pop.d.split('-').map(Number); point(new Date(y, m - 1 + +d, 1)); }, uninstall() { open_('bye'); }, bye() { shut(); ask('uninstall'); },
+  take(v) { const [n, i] = pop.k.split(':'); shut(); CHANGE[n](v, i); },
+  pane(p) { shut(); if (p !== U.pane) { U.pane = p; U.turn++; } U.edit = null; U.hol = false; U.at = hm(new Date(Date.now() + 72e5)); toast(); render(); },
+  pet() { plays.find(x => tp.contains(x.c))?.play.poke(); },
+  open(id) { const a = [...P.s.oneoff, ...P.s.recurring].find(x => x.id === id); if (a) start(a, a); },
+  new() { start({ time: '10:00', name: '', days: W.slice(0, 5), on: true }); },
+  cancel() { U.edit = null; render(); }, save,
+  late() { U.edit.a.date = plus(1); form(); save(); },
+  async del() { const a = U.edit.from, r = await ask('delete', { id: a.id }); if (r.error) return; U.edit = null; render(); toast(f('deleted', { what: `${a.time} ${name(a)}` }), true); },
+  async undo() { toast(); await ask('undo'); },
+  on(id) { ask('on', { id, on: !P.s.recurring.find(x => x.id === id).on }); },
+  mode(m) { const { a, keep } = U.edit; if (m === 'd' && a.days) { keep.days = a.days; delete a.days; a.date = keep.date || (a.time > hm(new Date()) ? P.today : plus(1)); } else if (m === 'w' && a.date) { keep.date = a.date; delete a.date; a.days = keep.days || W.slice(0, 5); a.on ??= true; } form(); check(); },
+  days(d) { U.edit.a.days = d.split(','); form(); check(); },
+  day(d) { const a = U.edit.a; a.days = W.filter(x => a.days.includes(x) !== (x === d)); form(); check(); },
+  date(d) { U.edit.a.date = d; form(); check(); },
+  own(v) { const a = U.edit.a; if (+v) a.reminders ||= structuredClone(P.s.reminders); else delete a.reminders; form(); check(); if (+v) $('.sh').scrollTo({ top: 1e4, behavior: 'smooth' }); },
+  sadd() { const a = U.edit.a, d = skipDate(a); if (!canSkip(a, d)) return; a.skip = [...a.skip || [], d].sort(); U.sdate = ''; form(); check(); },
+  srm(d) { const a = U.edit.a; a.skip = a.skip.filter(x => x !== d); if (!a.skip.length) delete a.skip; form(); check(); },
+  time(d) { const k = U.edit.t || 'h', n = k === 'h' ? 24 : 60, e = $(`[data-t=${k}]`), v = (+e.value + +d + n) % n; e.value = pad(v); time(k, v); },
+  lead(i, d) { setList(moved(list(), +i, +d)); }, rm(i) { setList(list().filter((_, j) => j !== +i)); }, 
+  add() { const l = list(), n = more(l); setList(n); const t = !U.edit && $('.tl'), c = t && t.children[n.findIndex(x => !l.includes(x))]; if (c) t.scrollTo({ left: c.offsetLeft - (t.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); },   // 새 카드가 보이는 곳으로
+  num(k, d) { const v = P.s[k] + d * (k === 'group' ? 5 : 1); if (k === 'group' && P.s.group % 5) return ACT.fix(d); P.s[k] = v; render(); ask('set', { key: k, value: String(v) }); },
+  fix(d) { P.s.group = d > 0 ? Math.ceil(P.s.group / 5) * 5 : Math.floor(P.s.group / 5) * 5; render(); ask('set', { key: 'group', value: String(P.s.group) }); },   // 손으로 적은 5분 단위가 아닌 값
+  flip(k) { ask('set', { key: k, value: P.s[{ menutime: 'menuTime', repeat: 'again' }[k] || k] ? 'off' : 'on' }); }, screens(v) { ask('set', { key: 'screens', value: v }); },
+  look(key, value) { ask('look', { key, value }); }, tab(t) { U.tab = t; render(); }, show() { ask('show', { kind: U.sc }); }, say(i) { U.say = +i; render(); }, ai(name) { ask('ai', { name }); }, async aiup(name) { await ask('ai', { name, on: true }); $(`[data-a="ai:${name}"]`)?.focus(); },
+  async copy() { if (!(await ask('copy')).error) toast(S.ai_copied); }, web(what) { ask('open', { what }); },
+  async upd(now) { const v = U.up?.v || P.news; U.up = { v, wait: now ? 'upd_load' : 'upd_wait' }; render(); const r = await ask('update', { now: !!now }); if (now && r.v) return; U.up = r.error ? v && { v } : { v: r.v, same: !r.v }; render(); },   // 바꾸고 나면 앱이 스스로 다시 켜진다
+  hol() { U.hol = !U.hol; U.hdate = P.today; toast(); render(); }, hadd() { ask('holiday', { date: U.hdate, on: true }); }, hrm(date) { ask('holiday', { date, on: false }); }
+};
+const act = k => { const [n, ...a] = k.split(':'); (ACT[n] || (() => ask(n)))(...a); };   // 여기 없는 이름은 그대로 앱에 보낸다: quiet off login ring file
+const CHANGE = {   // 목록이나 달력에서 골랐을 때
+  date(v) { U.edit.a.date = v; form(); check(); }, kind(v, i) { setList(edit(list(), +i, { kind: v })); }, sound(v) { ask('set', { key: 'sound', value: v }); }, lang(v) { ask('set', { key: 'lang', value: v }); }, scene(v) { U.sc = v; U.turn++; render(); }, hdate(v) { U.hdate = v; render(); }, sdate(v) { U.sdate = v; form(); }
+};
+let hold;
+const stop = () => clearTimeout(hold);
+addEventListener('pointerdown', e => {   // 더하기·빼기는 누르고 있으면 이어서 바뀐다
+  const b = e.target.closest('[data-r]'); if (!b || b.disabled || e.button) return; stop();
+  const k = b.dataset.a, go = wait => { const b = $(`[data-a="${k}"]`); if (!b || b.disabled) return; act(k); hold = setTimeout(go, wait, 70); }; go(380);
+});
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, stop);
+addEventListener('pointermove', e => { e.buttons || stop(); e.target.closest?.('.opt:enabled')?.focus({ preventScroll: true }); });   // 창 밖에서 뗀 때. 목록에서는 짚은 줄이 하나뿐이게 마우스도 초점을 옮긴다
+addEventListener('scroll', edges, true);
+addEventListener('wheel', e => { const t = e.target.closest('.tl'); if (t && !e.deltaX) t.scrollLeft += e.deltaY; }, { passive: true });   // 휠만 있는 마우스로도 옆으로
+addEventListener('contextmenu', e => e.target.matches('input') || e.preventDefault());   // 웹 화면의 「새로고침」 메뉴
+addEventListener('click', e => { if (e.target === pl) return shut(); const b = e.target.closest('[data-a]'); if (b && b.ariaDisabled !== 'true' && !(b.dataset.r != null && e.detail > 0)) act(b.dataset.a); });
+addEventListener('focusin', e => { const k = e.target.dataset.t; if (k) { U.edit.t = k; e.target.select(); }
+  const t = e.target; if (t.matches('.nm')) setTimeout(() => { if (t.scrollWidth > t.clientWidth) { t.setSelectionRange(t.value.length, t.value.length); t.scrollLeft = t.scrollWidth; } }); });   // 넘치는 이름은 끝에서 이어 쓴다
+addEventListener('focusout', e => { const k = e.target.dataset.t; if (k && U.edit) e.target.value = U.edit.a.time.split(':')[k === 'h' ? 0 : 1]; });
+addEventListener('input', e => {
+  const t = e.target, k = t.dataset.t; if (t.dataset.c === 'name') { U.edit.a.name = t.value; return; } if (!k) return;
+  const max = k === 'h' ? 23 : 59, d = t.value.replace(/\D/g, ''); if (t.value !== d) t.value = d; if (!d) return;
+  const v = Math.min(max, +d); if (v !== +d) t.value = v; time(k, v);
+  if (k === 'h' && (d.length > 1 || +d > 2)) $('[data-t=m]').focus();   // 시를 다 쓰면 분으로
+});
+addEventListener('keydown', e => {
+  if (e.isComposing) return; if (pop) return keys(e);
+  const t = e.target, k = t.dataset?.t;
+  if (e.key === 'Escape') { if (U.edit) ACT.cancel(); else if (U.hol) ACT.hol(); }
+  else if (e.key === 'Enter' && t.tagName === 'INPUT') { e.preventDefault(); save(); }
+  else if (t.matches?.('.dd') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); act(t.dataset.a); }
+  else if (k && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); ACT.time(e.key === 'ArrowUp' ? 1 : -1); t.select(); }
+  else if (k === 'h' && e.key === ':') { e.preventDefault(); $('[data-t=m]').focus(); }
+});
+new ResizeObserver(() => P && render()).observe(mn);
+
+function load(b64) {
+  sent = b64; const lang = P?.lang; P = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)))); S = P.S;
+  if (P.lang !== lang) { document.documentElement.lang = P.lang; document.body.dataset.drop = S.snd_drop; }
+  P.s.recurring.forEach(a => a.days = W.filter(d => a.days.includes(d)));   // 손으로 고친 파일의 순서
+  P.s.oneoff.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); P.s.recurring.sort((a, b) => a.time.localeCompare(b.time));
+}
+function set(b64) {
+  const was = P?.lang; load(b64); const fresh = P.go.n !== U.go, ask_ = fresh && P.go.ask;   // 명령이 앱 지우기를 시켰다
+  if (fresh) {   // 메뉴나 노치에서 칸을 골라 열었다
+    U.go = P.go.n; U.say ||= 1; U.at ||= hm(new Date(Date.now() + 72e5)); if (P.go.pane) ACT.pane(P.go.pane);
+    if (P.go.add) { const d = new Date(Date.now() + 36e5); return start({ time: pad(d.getHours()) + ':00', name: '', date: iso(d), on: true }); }   // 다음 정시. 23시대면 내일 0시
+  }
+  render(P.lang !== was); if (U.edit?.chk) check(); if (ask_) ACT.uninstall(); if (fresh && P.go.hello) open_('hello'); if (fresh && P.go.say) toast(P.go.say);
+}
+</script>
+</body></html>

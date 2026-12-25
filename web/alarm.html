@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' file:">
+<style>
+/* ── 디자인 값: 색·글자·모서리는 여기서만 바꾼다. 노치와 닿는 위쪽은 늘 검은색이고 배경색은 bg.js 가 아래쪽에 넣는다 ── */
+:root{
+  --card:#000; --ink:#fff; --sub:#ece7f0; --faint:#d3cedb; --ctl:rgba(255,255,255,.17);
+  --accent:#ffd25a; --on-accent:#33281a; --late:#ffb3a6;
+  --font:ui-rounded,-apple-system,"Apple SD Gothic Neo","Hiragino Sans","PingFang SC",sans-serif;
+  --r-ctl:12px; --flare:12px; --spring:cubic-bezier(.3,1.2,.45,1);
+}
+:root:lang(zh-Hant){--font:ui-rounded,-apple-system,"PingFang TC",sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:transparent;overflow:hidden;-webkit-user-select:none;user-select:none;cursor:default}
+body{font-family:var(--font);color:var(--ink);word-break:keep-all}
+:lang(ja) body,:lang(zh) body{word-break:normal}
+/* 섬: 노치 크기에서 시작해 카드 크기로 늘어난다. 위쪽 바깥 모서리는 화면 끝으로 번지듯 이어진다 */
+#isl{position:absolute;top:0;left:50%;transform:translateX(-50%);background:var(--card);transition:width .45s var(--spring),height .45s var(--spring),border-radius .45s}
+#isl.shut{transition:width .32s cubic-bezier(.4,0,.2,1),height .32s cubic-bezier(.4,0,.2,1),border-radius .32s}
+#isl::before,#isl::after{content:"";position:absolute;top:0;width:var(--flare);height:var(--flare);transition:opacity .2s}
+#isl::before{right:100%;background:radial-gradient(circle at 0 100%,transparent calc(var(--flare) - .5px),var(--card) var(--flare))}
+#isl::after{left:100%;background:radial-gradient(circle at 100% 100%,transparent calc(var(--flare) - .5px),var(--card) var(--flare))}
+#isl.shut::before,#isl.shut::after{opacity:0}
+#clip{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+/* 내용은 늘 다 펼친 크기로 가운데 위에 두고, 섬이 늘어나며 드러난다 */
+.card{position:absolute;top:0;left:50%;transform:translateX(-50%);animation:in .3s .1s both;transition:opacity .16s}
+.shut .card{opacity:0}
+@keyframes in{from{opacity:0;filter:blur(8px)}}
+.t{font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+.s{color:var(--sub)}.n{color:var(--faint);font-size:16px;margin-top:4px}
+.btn{display:inline-block;border:0;border-radius:var(--r-ctl);font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:var(--on-accent)}
+.btn.g{background:var(--ctl);color:var(--ink)}
+.btn:hover,.cls:hover{filter:brightness(1.18)}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 배경과 캐릭터(canvas). 카드 전체를 덮고 글이 그 위에 놓인다 */
+.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card>.t,.card>.s,.card>.n,.card>.gap,.card>.x{position:relative}
+
+/* 작은·큰 카드의 닫기. 노치 옆, 그림보다 위 */
+.cls{position:absolute;top:9px;right:18px;z-index:2;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--ctl);color:var(--sub);cursor:pointer;display:grid;place-items:center}
+.cls svg{width:11px;height:11px;display:block}
+
+/* 작은 카드(small). 이름이 길면 줄 수를 제한해 카드 밖으로 넘치지 않게 한다 */
+.k-ten{padding:52px 30px 0}
+.k-ten .t{font-size:40px;margin-bottom:6px}.k-ten .s{font-size:20px}.k-ten .s,.k-ten .n{max-width:200px}
+.k-ten .s,.k-ten .n,.k-ok .t,.k-five .s,.k-five .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.k-ten .n,.k-five .n{-webkit-line-clamp:1}
+
+/* 큰 카드(large) */
+.k-five{padding:56px 40px 0}
+.k-five .t{font-size:62px;margin-bottom:8px}.k-five .s{font-size:22px}.k-five .s,.k-five .n{max-width:370px}
+
+/* 마지막 알림(center)·지남 */
+.k-two,.k-over{display:flex;flex-direction:column;align-items:center;text-align:center;padding:46px 32px 0}
+.gap{flex:none;height:236px}
+.k-two .t,.k-over .t{font-size:76px;margin-top:6px}
+.k-over .t{color:var(--late);font-size:62px;padding:7px 0}
+.k-two .s,.k-over .s{font-size:21px;max-width:100%}
+.k-two .n,.k-over .n{max-width:100%}
+.k-two .row,.k-over .row{position:absolute;bottom:24px}
+.k-two .btn,.k-over .btn{margin:0 5px;padding:11px 30px;font-size:19px}
+
+/* 작게 접기: 노치 왼쪽에 얼굴, 오른쪽에 남은 시간. 누르면 다시 열린다 */
+.k-mini{display:flex;align-items:center;justify-content:space-between;padding:0 18px;cursor:pointer;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.k-mini .scene{position:static;width:33px;height:33px;margin-left:24px}
+.k-mini .x{width:88px;text-align:center;white-space:nowrap}
+.k-mini.late .x{color:var(--late);font-size:14px}
+
+/* 완료 */
+.k-ok{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:38px 34px 0 176px}
+.k-ok .t{font-size:27px}.k-ok .s{font-size:17px;margin-top:6px}
+
+/* 마우스를 올렸을 때: 쉬는 캐릭터, 다음 알람, 그 뒤의 알람 */
+.k-peek .ear{position:absolute;top:0;height:38px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}
+.k-peek .ear.l{left:24px}.k-peek .ear.r{right:14px}
+.k-peek .ear .btn{padding:4px 11px;border-radius:9px;font-size:13px;font-weight:600}
+.k-peek .pet{position:absolute;right:37px;bottom:0;width:150px;height:172px;padding:0;border:0;background:none;cursor:pointer}   /* 쉬는 캐릭터를 누르는 자리 */
+.k-peek .main{position:absolute;left:24px;top:50px;width:330px}
+.k-peek .h{font-size:14px;color:var(--faint)}
+.k-peek .t{font-size:38px;margin:2px 0 4px;white-space:nowrap}
+.k-peek .s{font-size:17px}
+.k-peek .done{position:absolute;left:24px;top:149px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--late);font-weight:600}
+.k-peek .done .soft{color:var(--ink)}
+.k-peek .done .btn{padding:6px 14px;font-size:14px}
+.k-peek .then{position:absolute;left:24px;bottom:20px;width:340px;display:flex;align-items:baseline;gap:14px;font-size:14px;color:var(--sub)}
+.k-peek .then .h{flex:none;font-size:13px}
+.k-peek .then div{flex:0 1 auto;min-width:0}
+.k-peek .then b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body><div id="isl" class="shut"><div id="clip"></div></div>
+<script src="cast.js"></script><script src="draw.js"></script><script src="bg.js"></script><script src="play.js"></script>
+<script>
+// 앱이 show(base64(JSON))로 내용을 넘긴다. 첫 내용은 주소의 # 뒤에 온다
+// kind(idle·ten·five·two·over·mini·ok·peek), w·h(섬 크기), nw·nh(노치 크기), time, label, target(ms), next, after, look{who,coat,item,bg}, lang, s(문구)
+const isl = document.getElementById('isl'), clip = document.getElementById('clip');
+const act = a => { try { window.webkit.messageHandlers.act.postMessage(a); } catch (e) {} };
+const clock = r => Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0');
+let shown = '', timer, playing = null, looked = '';   // playing: 돌고 있는 캔버스 하나
+const stop = () => { playing?.stop(); playing = null; };
+
+function show(b64) {
+  if (b64 === shown) return;
+  shown = b64;
+  const P = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))));
+  clearInterval(timer); clearTimeout(timer);
+  const idle = P.kind === 'idle', look = JSON.stringify(P.look), old = P.kind === 'peek' && look === looked && clip.querySelector('.k-peek .scene');
+  isl.classList.toggle('shut', idle);
+  if (idle && !isl.style.width) isl.style.transition = 'none';
+  isl.style.width = (idle ? P.nw : P.w) + 'px'; isl.style.height = (idle ? P.nh : P.h) + 'px';
+  const r = idle || P.kind === 'mini' ? 11 : P.kind === 'two' || P.kind === 'over' ? 46 : 36;
+  isl.style.borderRadius = `0 0 ${r}px ${r}px`;
+  isl.offsetWidth; isl.style.transition = '';
+  if (idle) { timer = setTimeout(() => { stop(); clip.replaceChildren(); }, 320); return; }
+  document.documentElement.lang = P.lang || 'en'; looked = look;
+  draw(P, old);
+}
+
+// old: 내용만 바뀔 때 넘겨받는 캔버스. 캐릭터는 하던 움직임을 잇는다
+function draw(P, old) {
+  const S = P.s || {}, L = P.look || {}, left = () => Math.round((P.target - Date.now()) / 1000);
+  const f = (k, v) => Object.entries(v || {}).reduce((t, [a, b]) => t.split('{' + a + '}').join(b), S[k] || k);
+  const card = document.createElement('div'), what = ((P.time || '') + ' ' + (P.label || '')).trim();
+  card.className = 'card k-' + P.kind; card.style.width = P.w + 'px'; card.style.height = P.h + 'px';
+  if (old) card.style.animation = 'none';
+  function el(tag, cls, text, parent) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    (parent || card).appendChild(e);
+    return e;
+  }
+  const put = (e, v) => { if (e.textContent !== v) e.textContent = v; };   // 같은 글자를 다시 넣으면 그때마다 자리를 다시 잡는다
+  const button = (text, a, ghost, parent) => { const b = el('button', 'btn' + (ghost ? ' g' : ''), text, parent); b.onclick = () => act(a); };
+  const late = r => r > -60 ? f('now') : f('over_t', { n: Math.floor(-r / 60) });
+  const scene = old || el('canvas', 'scene'); card.prepend(scene); scene.setAttribute('aria-hidden', 'true');
+  const play = name => { if (old) return; stop(); playing = PLAY.play(scene, L.who || 'cat', name, { ...L, bg: P.kind === 'mini' ? '' : L.bg || 'auto' }); };
+  if (P.kind === 'two' || P.kind === 'over') el('div', 'gap');
+  let name = { over: 'late', peek: 'rest' }[P.kind] || P.kind, tick;
+
+  if (P.kind === 'ten' || P.kind === 'five') {
+    const t = el('div', 't');
+    el('div', 's', P.kind === 'five' ? f('five_sub', { what }) : what);
+    if (P.next) el('div', 'n', f('next', { what: P.next }));
+    const c = el('button', 'cls'); c.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1L11 11M11 1L1 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'; c.setAttribute('aria-label', f('close')); c.onclick = () => act('close');
+    tick = r => put(t, r > 0 ? f('min_before', { n: Math.ceil(r / 60) }) : late(r));
+  } else if (P.kind === 'two' || P.kind === 'over') {
+    const t = el('div', 't');
+    const s = el('div', 's cut');
+    if (P.next) el('div', 'n cut', f('next', { what: P.next }));
+    const row = el('div', 'row');
+    button(f('done_btn'), 'done', false, row);
+    button(f('snooze_btn'), 'snooze', true, row);
+    button(f('fold_btn'), 'fold', true, row);
+    tick = r => { put(t, P.kind === 'two' ? clock(Math.max(r, 0)) : late(r)); put(s, P.kind === 'over' && r <= -60 ? f('over_s', { what }) : what); };
+  } else if (P.kind === 'mini') {
+    const x = el('span', 'x');
+    card.title = what; card.onclick = () => act('open'); card.setAttribute('role', 'button'); card.setAttribute('aria-label', what);
+    tick = r => { put(x, r > 0 ? clock(r) : late(r)); card.classList.toggle('late', r <= 0); };
+  } else if (P.kind === 'ok') {
+    el('div', 't', f('ok_t', { what }));
+    el('div', 's', P.after || f('ok_none'));
+  } else if (P.kind === 'peek') {
+    const [first, ...rest] = P.rows, name = r => [r.day, r.time, r.label].filter(Boolean).join(' ');
+    el('div', 'ear l', P.quiet || (P.off ? f('off') : P.total ? f('peek_today', { n: P.done, total: P.total }) : f('none')));
+    const ear = el('div', 'ear r');
+    button('+ ' + f('new'), 'add', true, ear);
+    button(f('settings').replace('…', ''), 'settings', true, ear);
+    const pet = el('button', 'pet'); pet.setAttribute('aria-label', S['c_' + (L.who || 'cat')]); pet.onclick = () => playing?.poke();   // 누를 때마다 다른 반응
+    const main = el('div', 'main');
+    if (first) {
+      el('div', 'h', f('peek_next'), main);
+      const t = el('div', 't', '', main);
+      el('div', 's cut', name(first), main);
+      tick = () => {
+        const m = Math.max(0, Math.ceil((first.target - Date.now()) / 60000)), h = Math.floor(m / 60);
+        put(t, m < 60 ? f('dur_min', { m }) : h < 24 ? f('dur_hm', { h, m: m % 60 }) : f('dur_dh', { d: Math.floor(h / 24), h: h % 24 }));
+      };
+    } else el('div', 't', f('peek_none'), main).style.fontSize = '24px';
+    if (P.minute != null) {   // 놓쳤거나 곧 할 알람은 여기서 바로 끝낸다
+      const d = el('div', 'done');
+      if (P.missed || P.again) el('span', P.missed ? '' : 'soft', P.missed || P.again, d);
+      button(f('done_btn'), 'done:' + P.minute, false, d);
+    }
+    if (rest.length) {
+      const row = el('div', 'then');
+      el('span', 'h', f('peek_then'), row);
+      let day = first.day;
+      for (const r of rest) { const d = el('div', 'cut', '', row); if (r.day !== day) d.append(r.day + ' '); day = r.day; el('b', '', r.time, d); if (r.label !== S.report) d.append(' ' + r.label); }
+    }
+  }
+  if (tick) { const run = () => tick(left()); run(); timer = setInterval(run, 250); }
+  clip.replaceChildren(card);
+  play(name);   // 화면에 붙은 뒤라야 캔버스 크기를 알 수 있다
+}
+show(location.hash.slice(1));
+</script>
+</body></html>
