@@ -42,7 +42,7 @@ update() (   # update crash|hang: 새 앱이 켜지지 않거나 켜지다 멈�
 update crash & up=$!; update hang & uh=$!
 again() (   # 5분 뒤 다시 · 소리 되풀이 · 새 버전 알림. 앱이 적는 기록을 보려고 직접 켠다. 소리는 들리지 않는 것을 쓴다
   export DYNYAMIC_HOME=$(mktemp -d) DYNYAMIC_FEED; H=$DYNYAMIC_HOME; J="$H/Library/Application Support/Dynyamic/today.json"; DYNYAMIC_FEED=file://$H/feed.json; ng=0
-  echo '{"tag_name":"v99.0.0","assets":[]}' > "$H/feed.json"
+  echo '{"tag_name":"v99.0.0","assets":[{"name":"Dynyamic-99.0.0.zip","browser_download_url":"file:///none","digest":null}]}' > "$H/feed.json"
   python3 -I -c 'import sys, wave; w = wave.open(sys.argv[1], "wb"); w.setparams((1, 2, 8000, 0, "NONE", "")); w.writeframes(bytes(3200))' "$H/quiet.wav"
   { "$R" lang ko; "$R" set sound "$H/quiet.wav"; "$R" set repeat on; "$R" set news off; "$R" remind set 5 center; "$R" add "$(date -v+3M +%H:%M)" 시험; } >/dev/null 2>&1
   "$R" > "$H/log" 2>&1 & trap '"$R" quit >/dev/null 2>&1; wait; rm -rf "$H"' EXIT
@@ -60,6 +60,27 @@ again() (   # 5분 뒤 다시 · 소리 되풀이 · 새 버전 알림. 앱이 �
   return $ng
 )
 again & ag=$!
+link() (   # 투때가 넘긴 할 일: 읽었다고 답하고, 그 시각에 카드를 띄우고, 투때에서 끝내면 닫고, 여기서 끝낸 것은 답 파일에 적는다
+  export DYNYAMIC_HOME=$(mktemp -d); H=$DYNYAMIC_HOME; D="$H/Library/Application Support/Dynyamic"; mkdir -p "$D"; A="$D/tooddae-done.json"; ng=0
+  echo '{"lang":"ko","news":false,"reminders":[{"lead":5,"kind":"center"}]}' > "$D/settings.json"
+  hand() { python3 -I -c 'import datetime, json, os, sys; p, done = sys.argv[1], sys.argv[2] == "1"; t = datetime.datetime.now() + datetime.timedelta(minutes=4)
+if os.path.exists(p): i = json.load(open(p))["items"][0]
+else: i = {"id": "x", "date": t.strftime("%Y-%m-%d"), "time": t.strftime("%H:%M"), "name": "치과"}
+i["done"] = done; at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+json.dump({"v": 1, "at": at, "items": [i]}, open(p + ".t", "w")); os.replace(p + ".t", p); print(at)' "$D/tooddae.json" $1; }
+  ans() { plutil -extract "$1" raw -o - "$A" 2>/dev/null; }
+  y() { for _ in $(seq 20); do eval "$2" >/dev/null 2>&1 && return; sleep 0.5; done; ng=$((ng+1)); echo "NG  $1"; }
+  at=$(hand 0); "$R" start >/dev/null 2>&1; trap '"$R" quit >/dev/null 2>&1; sleep 1; rm -rf "$H"' EXIT
+  y '읽은 목록을 답함' '[ "$(ans seen)" = "$at" ]'
+  y '투때의 할 일로 마지막 카드가 뜸' '"$R" card fold'
+  hand 1 >/dev/null; y '투때에서 끝내면 카드가 닫힘' '! "$R" card open'
+  hand 0 >/dev/null; y '투때에서 다시 열면 카드가 뜸' '"$R" card fold || "$R" card open'
+  "$R" done >/dev/null 2>&1; y '여기서 끝낸 것을 답함' '[ "$(ans done.0.id)$(ans done.0.done)" = xtrue ]'; y '끝내면 카드가 닫힘' '! "$R" card open'
+  sleep 1; hand 0 >/dev/null; y '끝낸 뒤 투때에서 다시 열면 카드가 뜸' '"$R" card fold || "$R" card open'
+  "$R" set tooddae off >/dev/null 2>&1; y '연결을 끄면 답함' '[ "$(ans on)" = false ]'; y '연결을 끄면 카드가 닫힘' '! "$R" card open'
+  return $ng
+)
+link & lk=$!
 t 1 show next; t 0 quit; t 0 start; t 0 show next; t 0 start
 t 0 show next; t 0 show pet; t 0 card close; t 1 card close; t 1 card fold; t 1 card open
 t 0 show large; t 0 card close
@@ -68,7 +89,7 @@ t 0 remind set 5 small 1 center; t 0 add "$soon" 시험; until_ok card close; t 
 t 0 remind set 5 center; until_ok card fold; t 1 card fold; t 1 show pet; t 0 card open; t 1 card close
 t 0 done; sleep 3.5; t 1 card open
 # 새 버전이 명령은 듣는데 앱으로는 켜지지 않으면 옛 앱과 알람으로 되돌리고 다시 켠다. 잘 켜지면 옛 앱을 치운다. 위의 시험과 다른 홈에서 함께 돌았다
-wait $up; r=$?; n=$((n+2)); bad=$((bad+r)); wait $uh; r=$?; n=$((n+3)); bad=$((bad+r)); wait $ag; r=$?; n=$((n+13)); bad=$((bad+r))
+wait $up; r=$?; n=$((n+2)); bad=$((bad+r)); wait $uh; r=$?; n=$((n+3)); bad=$((bad+r)); wait $ag; r=$?; n=$((n+13)); bad=$((bad+r)); wait $lk; r=$?; n=$((n+9)); bad=$((bad+r))
 hello() (   # 처음 켜면 설정 창이 앞에 뜨고 두 가지를 묻는다. 답하지 않아도 다시 묻지 않는다
   export DYNYAMIC_HOME=$(mktemp -d); trap '"$R" quit >/dev/null 2>&1; sleep 1; rm -rf "$DYNYAMIC_HOME"' EXIT; j="$DYNYAMIC_HOME/Library/Application Support/Dynyamic/settings.json"
   "$R" start >/dev/null; for _ in 1 2 3 4 5 6 7 8; do grep -q '"news" *: *false' "$j" 2>/dev/null && return; sleep 0.5; done; echo "NG  처음 켤 때의 물음"; return 1

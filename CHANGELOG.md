@@ -2,6 +2,53 @@
 
 Each section is also the text of the matching GitHub release.
 
+## 1.1.0
+
+Dynyamic now works on Windows 11 too! Button the cat and friends come down from the top of the screen, with the same cards, the same alarms and the same wardrobe as on a Mac.
+
+### What's new
+
+- Dynyamic for Windows 11, on Intel, AMD and Arm PCs. It has all five friends with their colors, accessories and backgrounds, and it speaks the same five languages.
+- Cards drop down from the top center of the screen. Move the pointer there and your friend peeks out with the next alarm.
+- The app lives at the right end of the taskbar. Rest the pointer on its icon to see the time left, or click it to add an alarm or open Settings. Windows tucks it under **^** at first; drag it out if you want to see it all the time.
+- You can pick from the sounds that come with Windows, or drop in your own. Each card can also be sent as a Windows notification.
+- Claude Code and Codex connect in **Settings → AI**, the same way as on a Mac. Everything you can do in the app also works from the terminal.
+- On both Mac and Windows, text on the cards keeps its distance from the buttons in every language, and long alarm names break more evenly.
+
+### Install
+
+You need a Mac with macOS 14 or later (Apple silicon or Intel), or a PC with Windows 11. The easiest way is to [let your AI install it](https://github.com/highsoul-studio/Dynyamic#let-an-ai-install-it). To do it yourself, pick your file below:
+
+| Your computer | File |
+|---|---|
+| Mac | `Dynyamic-1.1.0.zip` |
+| Windows, Intel or AMD (most PCs) | `Dynyamic-1.1.0-windows-x64-setup.exe` |
+| Windows, Arm (Snapdragon) | `Dynyamic-1.1.0-windows-arm64-setup.exe` |
+
+The two Windows files ending in `.zip` are what the app downloads when it updates itself. You don't need them.
+
+**On a Mac**
+
+1. Unzip the file, move `Dynyamic.app` to **Applications** and open it.
+2. macOS will block it the first time, because the app isn't notarized by Apple. Go to **System Settings → Privacy & Security** and click **Open Anyway** next to Dynyamic.
+
+**On Windows**
+
+1. Open the file. If you see "Windows protected your PC", click **More info**, then **Run anyway**. It appears because the app isn't signed with a paid certificate.
+2. Click **Install**. It goes into your own account only, so it doesn't ask for an administrator.
+
+The app then asks whether to open at login and whether to tell you about new versions. Both can be changed later in **Settings → General**.
+
+Already using 1.0.0 on a Mac? Go to **Settings → General**, click **Check**, then **Update**. Your alarms stay as they are.
+
+The README has the details: [English](https://github.com/highsoul-studio/Dynyamic#readme) · [한국어](https://github.com/highsoul-studio/Dynyamic/blob/main/readme/README.ko.md) · [日本語](https://github.com/highsoul-studio/Dynyamic/blob/main/readme/README.ja.md) · [简体中文](https://github.com/highsoul-studio/Dynyamic/blob/main/readme/README.zh.md)
+
+### Good to know
+
+- Cards don't appear while your computer is asleep or the app isn't running. Don't use it to wake up in the morning, or for anything you really can't miss.
+- With **Tell me about new versions** on, the app asks GitHub once a day and shows a new version in its menu and in Settings. With it off, click **Check** yourself. Either way, nothing is downloaded until you click **Update**.
+- It's free to use. Sharing modified versions or selling it needs permission. See the [Dynyamic License](https://github.com/highsoul-studio/Dynyamic/blob/main/LICENSE).
+
 ## 1.0.0
 
 A cat and friends live in your notch, and they look after your alarms! This is the very first Dynyamic. It speaks English, 한국어, 日本語, 简体中文 and 繁體中文.

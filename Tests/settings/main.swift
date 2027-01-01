@@ -175,6 +175,17 @@ func file() -> Settings { try! store.loadSettings() }
     await tap("flip:banner"); check(file().banner &&& (await js("return !document.querySelector('[data-a=\"web:notifications\"]')")) as? Bool == true, "macOS 알림 켜기")
     blocked = true; model.sync(); await wait(0.1); check(await js("return !!document.querySelector('[data-a=\"web:notifications\"]') && mn.innerText.includes(S.banner_no)") as? Bool == true, "막혀 있으면 알린다"); blocked = false
     await tap("flip:banner"); check(!file().banner, "macOS 알림 끄기")
+    // 투때(TOODDAE)에서 온 알람: 파일이 있을 때만 보이고, 보기만 한다. 이름과 시각이 같은 것은 한 줄로 모은다
+    let theirs = "return [...document.querySelectorAll('[data-theirs]')].map(e=>e.innerText.replace(/\\s+/g,' ')).join(' | ')"
+    await tap("pane:alarm"); check(await js("return !mn.innerText.includes('TOODDAE')") as? Bool == true, "투때가 없으면 그 자리도 없다")
+    try! fromTooddae([(today, "23:58", "끝낸 일", true), (today, "23:59", "약 먹기", false), (tomorrow, "23:59", "약 먹기", false), (tomorrow, "10:00", "<b>치과</b>", false)])
+    model.sync(); await wait(0.15)
+    check(await js(theirs) as? String == "23:59 약 먹기 오늘, 내일 | 10:00 <b>치과</b> 내일", "투때의 알람 목록: \(await js(theirs) ?? "")")
+    check(await js("return !document.querySelector('[data-theirs] button, [data-theirs] input') && mn.innerText.includes(S.tooddae_cap)") as? Bool == true, "투때의 알람은 여기서 고치지 않는다")
+    await tap("flip:tooddae"); check(!file().tooddae &&& (await js(theirs) as? String) == "", "투때의 알람 끄기")
+    await tap("flip:tooddae"); check(file().tooddae &&& (await js(theirs) as? String)?.isEmpty == false, "투때의 알람 켜기")
+    try! FileManager.default.removeItem(at: store.linkedURL); reloadSettings(); model.sync(); await wait(0.15)
+    check(await js("return !mn.innerText.includes('TOODDAE')") as? Bool == true, "투때에서 연결을 끊으면 사라진다"); await tap("pane:cards")
     // 뜬 목록: 지금 값에서 시작해 화살표와 첫 글자로 옮기고, Esc나 바깥을 누르면 그대로 닫힌다. 떠 있는 동안 뒤는 눌리지 않는다
     let on = "return (document.activeElement.dataset.a||'')+(pop?'':' 닫힘')+(mn.inert?'':' 풀림')"
     await tap("pop:sound"); check(await js(on) as? String == "take:Glass", "지금 값에서 시작"); await key("ArrowDown"); await key("ArrowDown"); await key("ArrowUp"); check(await js(on) as? String == "take:Hero", "화살표")
@@ -206,7 +217,7 @@ func file() -> Settings { try! store.loadSettings() }
     await pick("lang", "ja", 0.3); check(file().lang == "ja" &&& (await text("[aria-current]")) == allStrings["ja"]!["p_general"]! && model.window!.title == "設定", "언어를 바꾸면 창 전체가 바뀐다 \(model.window!.title)")
     // 새 버전: 없음 → 최신 → 나옴 → 받은 것이 틀리면 까닭을 알리고 단추는 그대로
     let feed = URL(string: ProcessInfo.processInfo.environment["DYNYAMIC_FEED"]!)!, say = "[data-a^=upd]"
-    func tell(_ v: String) { try! Data(#"{"tag_name":"v\#(v)","assets":[]}"#.utf8).write(to: feed) }
+    func tell(_ v: String) { try! Data(#"{"tag_name":"v\#(v)","assets":[{"name":"\#(Kit.zip(v))","browser_download_url":"file:///x","digest":null}]}"#.utf8).write(to: feed) }
     model.news = "1.9.0"; model.sync(); await wait(0.2); check(await js("return mn.innerText.includes('\(t("upd_new", ["v": "1.9.0"]))')") as? Bool == true &&& (await text(say)) == t("upd_go"), "저절로 찾은 새 버전은 눌러 보지 않아도 보인다"); model.news = nil; model.sync(); await wait(0.2)
     tell("1.0.0"); await tap("upd", 0.4); check(await js("return mn.innerText.includes('\(t("upd_latest", ["v": "1.0.0"]))')") as? Bool == true &&& (await text(say)) == t("upd_check"), "최신이다")
     tell("1.10.0"); await tap("upd", 0.4); check(await js("return mn.innerText.includes('\(t("upd_new", ["v": "1.10.0"]))')") as? Bool == true &&& (await text(say)) == t("upd_go"), "새 버전이 나왔다")
@@ -242,16 +253,24 @@ for(let i=0;i<bs.length;i++)for(let j=i+1;j<bs.length;j++){const[a,x]=bs[i],[b,y
 return [...new Set(bad)].join(' ; ')+(__e.length?' ERR '+__e.join():'')
 """
 
+let settingsLong = ["en": "Pack the sports day gear and confirm the lunch order", "ko": "가을 운동회 준비물 챙기고 도시락 주문 확인하기", "ja": "運動会の持ち物をそろえてお弁当の注文を確認する", "zh": "准备好运动会用品并确认午餐便当的订单", "zh-Hant": "準備好運動會用品並確認午餐便當的訂單"]
+/// 투때가 넘긴 목록을 흉내 낸다
+func fromTooddae(_ l: [(date: String, time: String, name: String, done: Bool)]) throws {
+    let items = l.map { ["id": "\($0.date) \($0.time) \($0.name)", "date": $0.date, "time": $0.time, "name": $0.name, "done": $0.done] as [String: Any] }
+    try JSONSerialization.data(withJSONObject: ["v": 1, "at": ISO8601DateFormatter().string(from: Date()), "items": items] as [String: Any]).write(to: store.linkedURL)
+    reloadSettings()
+}
+
 @MainActor func shoot(_ l: String, dark: Bool, small: Bool) async {
     let name = l + (dark ? "-dark" : "") + (small ? "-small" : "")
     try! store.updateSettings { s in
         s = Settings(); s.lang = l
-        let long = ["en": "Pack the sports day gear and confirm the lunch order", "ko": "가을 운동회 준비물 챙기고 도시락 주문 확인하기", "ja": "運動会の持ち物をそろえてお弁当の注文を確認する", "zh": "准备好运动会用品并确认午餐便当的订单", "zh-Hant": "準備好運動會用品並確認午餐便當的訂單"][l]!
-        s.oneoff = [OneOff(date: dayString(addDays(1, to: Date())), time: "15:00", name: long, by: "cli"), OneOff(date: dayString(addDays(5, to: Date())), time: "11:30", reminders: [Reminder(lead: 30, kind: .small), Reminder(lead: 10, kind: .large)])]
-        s.recurring = [Recurring(time: "09:15", name: long, days: Array(weekOrder.prefix(5)), skip: (3...16).map { addDays($0, to: Date()) }.filter { !["sat", "sun"].contains(weekday($0)) }.prefix(3).map(dayString)), Recurring(time: "13:00", days: ["tue", "thu"], reminders: []), Recurring(time: "19:30", days: ["sat", "sun"], on: false), Recurring(time: "22:00", days: weekOrder)]
+        s.oneoff = [OneOff(date: dayString(addDays(1, to: Date())), time: "15:00", name: settingsLong[l]!, by: "cli"), OneOff(date: dayString(addDays(5, to: Date())), time: "11:30", reminders: [Reminder(lead: 30, kind: .small), Reminder(lead: 10, kind: .large)])]
+        s.recurring = [Recurring(time: "09:15", name: settingsLong[l]!, days: Array(weekOrder.prefix(5)), skip: (3...16).map { addDays($0, to: Date()) }.filter { !["sat", "sun"].contains(weekday($0)) }.prefix(3).map(dayString)), Recurring(time: "13:00", days: ["tue", "thu"], reminders: []), Recurring(time: "19:30", days: ["sat", "sun"], on: false), Recurring(time: "22:00", days: weekOrder)]
         if small { s.look.who = "dog"; s.look.each["dog"] = Outfit(coat: 1, item: "propeller", bg: "night") }   // 가장 키가 큰 차림
         s.holidays = [dayString(addDays(8, to: Date())), "2027-02-08", "2027-05-05"]
     }
+    try! fromTooddae((0...13).map { (dayString(addDays($0, to: Date())), "23:59", settingsLong[l]!, false) } + [(dayString(addDays(1, to: Date())), "08:30", "TOODDAE", false)])
     reloadSettings(); app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     await open(small ? NSSize(width: 700, height: 480) : NSSize(width: 820, height: 640))
     func snap(_ n: String) async {
@@ -263,6 +282,7 @@ return [...new Set(bad)].join(' ; ')+(__e.length?' ERR '+__e.join():'')
         try! NSBitmapImageRep(data: i.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/set-\(n)-\(name).png"))
     }
     await snap("alarm")
+    _ = await js("[...document.querySelectorAll('[data-theirs]')].pop().scrollIntoView()"); await snap("alarm-end")   // 투때의 할 일은 맨 아래에 있다
     await tap("open:" + settings.recurring[0].id); await snap("edit"); await tap("own:1"); await tap("mode:d"); await snap("edit2"); await tap("pop:date"); await tap("month:1"); await snap("p-date"); await key("Escape"); await tap("cancel")
     await tap("hol"); await snap("hol"); await tap("hol")
     await tap("open:" + settings.recurring[0].id); await tap("pop:sdate"); await snap("p-skip"); await key("Escape"); await tap("cancel")

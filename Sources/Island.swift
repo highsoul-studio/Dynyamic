@@ -8,6 +8,10 @@ struct Notch: Equatable {
     /// 마우스를 올리면 열리는 자리. 노치가 없으면 화면 맨 위 끝 2pt만. 커서가 맨 위에 닿으면 y가 maxY와 같아져서 1pt 더 잡는다
     var hot: NSRect { let h = real ? rect.height : 2; return NSRect(x: rect.minX, y: screen.maxY - h, width: rect.width, height: h + 1) }
 
+    static func all() -> [Notch] { NSScreen.screens.map { Notch($0) } }
+    /// 화면 배치. 바뀌었는지 견주는 데 쓴다
+    static func layout() -> String { NSScreen.screens.map { NSStringFromRect($0.frame) + "\($0.safeAreaInsets.top)" }.joined(separator: "|") }
+
     init(_ s: NSScreen) {
         screen = s.frame
         let f = s.frame, h = s.safeAreaInsets.top
@@ -47,7 +51,8 @@ final class Island: NSObject, WKNavigationDelegate {
     static let flare: CGFloat = 12                              // 위쪽 모서리가 화면 끝으로 번지는 폭(alarm.html 과 같은 값)
     static let canvas = NSSize(width: 844, height: 500)         // 가장 큰 모양이 들어가는 크기
     static let level = NSWindow.Level.screenSaver.rawValue + 1  // 메뉴 막대보다 위
-    let notch: Notch, window: Panel, web: Web
+    let notch: Notch
+    private let window: Panel, web: Web
     private let page: URL
     private var gen = 0, last = "", loaded = false
 
@@ -65,6 +70,10 @@ final class Island: NSObject, WKNavigationDelegate {
         window.contentView!.addSubview(web)
         send(["kind": "idle"])
     }
+
+    var frame: NSRect { window.frame }
+    /// 캐릭터를 누른 것처럼
+    func poke() { web.evaluateJavaScript("playing?.poke()") }
 
     func show(_ payload: [String: Any], size: NSSize) {
         gen += 1
@@ -117,6 +126,27 @@ final class Island: NSObject, WKNavigationDelegate {
         web.evaluateJavaScript("show('\(last)')")   // 읽는 사이에 내용이 바뀌었을 수 있다(같은 내용이면 화면이 무시한다)
     }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { load() }
+}
+
+/// 카드 뒤에서 화면을 어둡게 하는 막
+final class Dim {
+    private let panel: NSPanel
+
+    init(_ n: Notch, shown: Bool) {
+        panel = Panel(n.screen, level: Island.level - 1)
+        panel.backgroundColor = NSColor(calibratedRed: 0.05, green: 0.08, blue: 0.09, alpha: 0.55)
+        panel.ignoresMouseEvents = true   // 뒤쪽 창을 그대로 클릭할 수 있게
+        panel.alphaValue = shown ? 1 : 0
+        panel.orderFrontRegardless()
+        panel.animator().alphaValue = 1
+    }
+    func close() { panel.orderOut(nil) }
+}
+
+/// 화면을 읽어 주는 기능(VoiceOver)에게 말한다
+func announce(_ say: String) {
+    NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                         userInfo: [.announcement: say, .priority: NSAccessibilityPriorityLevel.high.rawValue])
 }
 
 /// 메뉴 막대에 뜨는 귀 달린 시계. 조용히 하는 동안에는 바늘 대신 빗금이다(귀까지 가로지르면 고양이로 안 보인다). 색은 시스템이 막대에 맞춰 입힌다

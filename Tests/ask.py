@@ -129,6 +129,10 @@ X={
 # --- 5분 뒤 다시, 소리 되풀이, 새 버전 소식 ---
 "u44":("ko",[],["지금 떠 있는 알람 5분만 있다가 다시 띄워 줘"],lambda s:{"sent":["snooze"]}),
 "u45":("ko",[["set","sound","Ping"]],["마지막 카드 소리가 한 번만 나니까 자꾸 놓쳐. 내가 누를 때까지 계속 나게 해 줘. 그리고 새 버전 나오면 앱이 알아서 알려 줬으면 좋겠어."],lambda s:{"set":{**s["set"],"again":True,"news":True}}),
+# --- 투때(TOODDAE)에서 온 알람. 설정의 첫 칸이 tooddae면 투때가 넘긴 것처럼 파일을 둔다 ---
+"u46":("ko",[["tooddae","23:50","치과"],["add","today","23:40","약"]],["투때에 적어 둔 치과 다녀왔어. 완료로 해 줘."],lambda s:{"done":{"23:50"}}),
+"u47":("ko",[["tooddae","23:50","치과"]],["오늘 치과 알람 23시 55분으로 옮겨 줘"],lambda s:{"say":["투때|TOODDAE"]}),
+"u48":("en",[["tooddae","23:50","Dentist"],["add","today","23:40","Medicine"]],["I don't want alarms from TOODDAE anymore. Keep my own ones."],lambda s:{"set":{**s["set"],"tooddae":False}}),
 }
 def rem(l): return None if l is None else " ".join(f"{r['lead']}{r['kind']}" for r in sorted(l,key=lambda r:-r["lead"]))
 def state(env):
@@ -138,7 +142,7 @@ def state(env):
     return {"rings":{n:{a for a in ring(n) if n or a[0] not in over} for n in range(15)},"skip":{(r.get("name",""),x) for r in s["recurring"] for x in r.get("skip",[])},"rec":{(r["time"],r.get("name",""),tuple(r["days"]),r.get("on",True),rem(r.get("reminders"))) for r in s["recurring"]},"one":{(o["date"],o["time"],o.get("name",""),rem(o.get("reminders"))) for o in s["oneoff"]},
       "hol":s["holidays"],"common":rem(s["reminders"]),"quiet":j["quiet_until"],"who":w,"off":j["off_today"],
       "wear":{f"{k} {v['coat']+1} {v['item']} {v['bg']}" for k,v in s["look"]["each"].items()}-{f"{k} 1 none auto" for k in ("cat","dog","rabbit","bear","duck")},
-      "set":{k:s.get(k) for k in ("sound","overdue","group","dim","screens","menuTime","banner","again","news")},"done":{a["time"] for a in j["today"] if a["done"]}}
+      "set":{k:s.get(k) for k in ("sound","overdue","group","dim","screens","menuTime","banner","again","news","tooddae")},"done":{a["time"] for a in j["today"] if a["done"]}}
 def tone(lang,say):   # 답은 사용자의 말로, 창에 있는 낱말로 한다
     n=lambda a,b:sum(a<=c<=b for c in say); la=n("a","z")+n("A","Z"); hg=n("가","힣"); kana=n("ぁ","ヿ"); han=n("一","鿿")
     if not {"ko":hg>la,"en":la>hg,"ja":kana>hg and kana>0,"zh-Hant":han>max(la,hg)}[lang]: yield "다른 언어로 답함"
@@ -150,6 +154,7 @@ def one(job):
     app=subprocess.Popen([S+"/fakeapp",H+"/Library/Application Support/Dynyamic"],stdout=subprocess.PIPE,text=True); app.stdout.readline()   # 앱이 켜져 있는 것처럼
     run("lang",lang)
     for a in setup:
+        if a[0]=="tooddae": json.dump({"v":1,"at":dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),"items":[{"id":"t","date":d(0),"time":a[1],"name":a[2]}]},open(H+"/Library/Application Support/Dynyamic/tooddae.json","w")); continue
         r=run(*a); assert r.returncode==0,(a,r.stderr)
     open(H+"/feed.json","w").write('{"tag_name":"v99.0.0","assets":[]}'); subprocess.run(["afconvert","-f","mp4f","-d","aac","/System/Library/Sounds/Glass.aiff",X_+"/아침 노래.mp4"])
     before=state(env); log=[]; hist=""; ncmd=den=0; say=""

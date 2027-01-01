@@ -7,7 +7,7 @@ if ! xcrun --find swiftc >/dev/null 2>&1; then
   echo "Xcode 명령줄 도구가 필요합니다. xcode-select --install 을 실행해 설치한 뒤 다시 실행해 주세요." >&2
   exit 1
 fi
-version=1.0.0 app=build/Dynyamic.app
+version=1.1.0 app=build/Dynyamic.app
 # -O는 쓰지 않는다: 최적화하면 맞는 값의 비교가 틀리게 나오는 경우가 있었다 (Swift 6.2.1)
 archs=($(uname -m)); [ "$1" = --release ] && archs=(arm64 x86_64)
 swift=(swiftc -swift-version 5 -target)

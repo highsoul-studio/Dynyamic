@@ -1,4 +1,9 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+func setenv(_ k: String, _ v: String, _: Int32) { _ = _putenv_s(k, v) }
+func unsetenv(_ k: String) { _ = _putenv_s(k, "") }
+#endif
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: String, line: Int = #line) {
@@ -51,9 +56,11 @@ check((try! rt.loadSettings()).oneoff.map(\.name) == ["치과 09:00 가짜 [2J �
 // 이어 둔(심볼릭 링크) 설정 파일은 원본에 쓰고 링크를 남긴다
 let linked = temp(), origin = temp().root.appendingPathComponent("mine.json")
 try! rt.saveSettings(Settings()); try! FileManager.default.copyItem(at: rt.settingsURL, to: origin)
+#if !os(Windows)   // 윈도우의 링크는 관리자만 만든다
 try! FileManager.default.createSymbolicLink(at: linked.settingsURL, withDestinationURL: origin)
 try! linked.updateSettings { $0.overdue = 25 }
 check((try? FileManager.default.destinationOfSymbolicLink(atPath: linked.settingsURL.path)) != nil && (try! String(contentsOf: origin, encoding: .utf8)).contains("\"overdue\" : 25"), "이어 둔 설정 파일")
+#endif
 // 따로 정한 시점과 같은 시각 합치기
 var cs = Settings()
 cs.recurring = [Recurring(time: "09:00", days: ["sat"], reminders: [Reminder(lead: 30, kind: .small)]), Recurring(time: "10:00", days: ["sat"])]
@@ -174,7 +181,7 @@ check(applySetting("small", "8", to: &ss)?.0 == "cli_set_key" && ss == Settings(
 check(applySetting("overdue", "0", to: &ss)?.0 == "cli_range" && applySetting("group", "0", to: &ss) == nil && ss.group == 0 && applySetting("group", "7", to: &ss)?.0 == "cli_step", "지남·이어서")
 check(applySetting("dim", "끔", to: &ss) == nil && !ss.dim && applySetting("menutime", "maybe", to: &ss)?.0 == "cli_set_value", "켬·끔")
 check(applySetting("screens", "main", to: &ss) == nil && ss.screens == "main" && applySetting("screens", "left", to: &ss) != nil && applySetting("volume", "on", to: &ss)?.0 == "cli_set_key", "화면·모르는 항목")
-check(ss.sound == "off" && applySetting("sound", "on", to: &ss) == nil && ss.sound == "Glass" && applySetting("sound", "ping", to: &ss) == nil && applySetting("sound", "on", to: &ss) == nil && ss.sound == "Ping", "소리: 처음에는 꺼짐, 켜면 고른 소리")
+check(ss.sound == "off" && applySetting("sound", "on", to: &ss) == nil && ss.sound == soundOn && applySetting("sound", sounds[0].lowercased(), to: &ss) == nil && applySetting("sound", "on", to: &ss) == nil && ss.sound == sounds[0], "소리: 처음에는 꺼짐, 켜면 고른 소리")
 check(!ss.again && ss.news == nil && applySetting("repeat", "on", to: &ss) == nil && ss.again && ss.news == nil && applySetting("news", "on", to: &ss) == nil && ss.news == true && applySetting("news", "off", to: &ss) == nil && ss.news == false && applySetting("repeat", "3", to: &ss)?.0 == "cli_set_value", "소리 되풀이·새 버전 소식")
 check(applySetting("sound", "boom", to: &ss)?.0 == "cli_set_value" && applySetting("sound", "off", to: &ss) == nil && ss.sound == "off", "소리: 모르는 이름·끄기")
 check(applySetting("sound", "MINE", to: &ss) == nil && ss.sound == "mine" && applySetting("sound", "mac", to: &ss) == nil && ss.sound == "mac" && !ss.banner && applySetting("banner", "on", to: &ss) == nil && ss.banner, "내 소리·맥 경고음·macOS 알림(처음에는 꺼짐)")
@@ -331,6 +338,94 @@ check(parseDateWord("12월", today: dec) == nil && parseDateWord("25일", today:
 check(joinDateWords(["holiday", "add", "12월", "25일", "1월", "1일"]) == ["holiday", "add", "12월25일", "1월1일"] && joinDateWords(["add", "10:00", "12월", "회의"]) == ["add", "10:00", "12월", "회의"], "띄어 쓴 날짜")
 check(parseOneOff(["12월", "25일", "11:30", "배포"], today: dec)?.date == "2026-12-25", "띄어 쓴 날짜로 하루 알람")
 check(parseOneOff(["11:30", "12월 25일", "파티"], today: dec)?.name == "12월 25일 파티", "이름 속의 날짜는 그대로")
+
+// 투때(TOODDAE)가 넘긴 할 일. 파일은 투때가 쓰고 우리는 읽기만 한다. 답은 우리만 쓰는 다른 파일에 남긴다
+let hub = temp()
+func hand(_ items: String, at: String = "2026-12-15T01:00:00.000Z", v: Int = 1, to st: Store = hub) {
+    try! Data(#"{"v":\#(v),"at":"\#(at)","items":[\#(items)]}"#.utf8).write(to: st.linkedURL)
+}
+func linkedNames(_ st: Store = hub) -> [String] { try! st.loadSettings().linked.map(\.name) }
+let dentist = #"{"id":"a","date":"2026-12-15","time":"15:00","name":"치과"}"#
+check(linkedNames().isEmpty, "파일이 없으면 없다")
+hand(dentist)
+var given = try! hub.loadSettings()
+check(times(tue, given) == ["15:00"] && times(sat, given).isEmpty, "넘겨받은 할 일이 그날의 알람이 된다")
+check(reports(on: tue, settings: given, defaultName: "알람")[0].reminders == defaultReminders, "따로 정한 때가 없으면 공통 시점")
+try! hub.saveSettings(given)
+check(!(try! String(contentsOf: hub.settingsURL, encoding: .utf8)).contains("치과"), "넘겨받은 것은 설정 파일에 적지 않는다")
+try! hub.updateSettings { $0.oneoff.append(OneOff(date: "2026-12-15", time: "15:00", name: "회의")) }
+given = try! hub.loadSettings()
+check(reports(on: tue, settings: given, defaultName: "알람").map(\.label) == ["회의 · 치과"], "같은 시각은 카드 하나")
+given.holidays = ["2026-12-15"]
+check(times(tue, given) == ["15:00"], "쉬는 날은 매주 알람에만 듣는다")
+hand(#"{"id":"b","date":"2026-12-15","time":"16:00","name":"치과"}"#)
+check(times(tue, try! hub.loadSettings()) == ["15:00", "16:00"], "시각을 고치면 곧바로 따라간다")
+try! hub.updateSettings { $0.tooddae = false }
+check(linkedNames().isEmpty && times(tue, try! hub.loadSettings()) == ["15:00"], "연결을 끄면 넘겨받은 것만 빠진다")
+try! hub.updateSettings { $0.tooddae = true; $0.oneoff = [] }
+check(linkedNames() == ["치과"], "다시 켜면 돌아온다")
+
+// 못 읽을 줄은 그 줄만, 못 읽을 파일은 파일만 버린다. 우리 알람은 그대로 남는다
+hand(#"{"id":"x","date":"2026-02-30","time":"15:00","name":"없는 날"},{"id":"y","date":"2026-12-15","time":"25:00","name":"없는 시각"},{"date":"2026-12-15","time":"10:00","name":"id 없음"},7,{"id":"z","date":"2026-12-15","time":"11:00","name":"두\n줄","lead":"많이"},"# + dentist)
+check(linkedNames() == ["두 줄", "치과"], "못 읽을 줄만 버린다")
+hand(dentist, v: 2)
+check(linkedNames().isEmpty, "모르는 형식은 읽지 않는다")
+try! Data("{broken".utf8).write(to: hub.linkedURL)
+check(linkedNames().isEmpty, "깨진 파일은 없는 것과 같다")
+try! Data((#"{"v":1,"at":"2026-12-15T01:00:00.000Z","items":[\#(dentist)],"x":""# + String(repeating: "x", count: 1 << 20) + #""}"#).utf8).write(to: hub.linkedURL)
+check(linkedNames().isEmpty, "너무 큰 파일은 읽지 않는다")
+hand((0..<1500).map { #"{"id":"\#($0)","date":"2026-12-15","time":"15:00","name":"\#($0)"}"# }.joined(separator: ","))
+check(linkedNames().count == 1000, "천 개까지만 받는다")
+
+// 「15분 전부터」: 첫 카드는 그때, 그 뒤는 공통 시점대로
+func leads(_ lead: Int?, _ common: [Reminder]) -> [String]? { linkedReminders(lead, common: common)?.map { "\($0.lead)\($0.kind.rawValue)" } }
+let usual = [Reminder(lead: 30, kind: .small), Reminder(lead: 10, kind: .large), Reminder(lead: 3, kind: .center)]
+check(leads(nil, usual) == nil, "따로 정하지 않으면 공통")
+check(leads(15, usual) == ["15small", "10large", "3center"], "정한 때부터")
+check(leads(2, usual) == ["2center"], "마지막 카드보다 늦으면 그것이 마지막 카드")
+check(leads(0, usual) == ["0center"] && leads(0, [Reminder(lead: 30, kind: .small)]) == ["0center"], "제시각")
+check(leads(15, [Reminder(lead: 30, kind: .small)]) == ["15small"], "마지막 카드를 쓰지 않으면 작은 카드만")
+hand(#"{"id":"a","date":"2026-12-15","time":"15:00","name":"치과","lead":90}"#)
+check(reports(on: tue, settings: try! hub.loadSettings(), defaultName: "알람")[0].reminders.first?.lead == 60, "카드는 60분 전까지")
+
+// 완료와 되돌리기. 더 나중에 정한 쪽을 따른다
+let three = d0 + 900, call = #"{"id":"c","date":"2026-12-15","time":"15:00","name":"전화"}"#
+func record() -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(contentsOf: hub.linkedDoneURL))) as? [String: Any] ?? [:] }
+func answers() -> [String] { (record()["done"] as? [[String: Any]] ?? []).map { "\($0["id"]!) \($0["done"]!)" }.sorted() }
+hand(dentist)
+try! hub.decide(d0 + 600, true, tue)
+check(!FileManager.default.fileExists(atPath: hub.linkedDoneURL.path), "넘겨받지 않은 알람은 적지 않는다")
+hand(dentist + "," + call)
+try! hub.decide(three, true, tue + 15 * 3600)
+check(answers() == ["a 1", "c 1"], "같은 시각의 할 일을 모두 적는다")
+check(try! hub.loadSettings().linked.allSatisfy(\.done) && times(tue, try! hub.loadSettings()) == ["15:00"], "여기서 끝낸 것은 목록에 남아 되돌릴 수 있다")
+hand(#"{"id":"a","date":"2026-12-15","time":"15:00","name":"치과","done":true},"# + call, at: "2026-12-16T01:00:00.000Z")
+check(try! hub.loadSettings().linked.map(\.done) == [true, false], "그 뒤에 투때에서 다시 연 것은 살아난다")
+check(reports(on: tue, settings: try! hub.loadSettings(), defaultName: "알람").map(\.label) == ["전화"], "끝낸 할 일의 이름은 새 카드에 싣지 않는다")
+try! hub.ackLinked(tue + 86400)
+check(answers() == ["a 1"] && record()["seen"] as? String == "2026-12-16T01:00:00.000Z" && record()["on"] as? Bool == true, "읽은 목록을 알리고 뒤집힌 답은 지운다")
+try! hub.decide(three, false, tue + 2 * 86400)
+check(answers() == ["a 0"] && (try! hub.loadSettings().linked.allSatisfy { !$0.done }), "되돌리기")
+hand(#"{"id":"n","date":"2026-12-15","time":"15:00","name":"새로","done":true}"#)
+check(linkedNames().isEmpty, "투때에서 먼저 끝낸 것은 울리지 않는다")
+try! hub.ackLinked(tue + 20 * 86400)
+check(answers().isEmpty, "오래된 답은 지운다")
+let bare = temp()
+try! bare.ackLinked(tue)
+check(!FileManager.default.fileExists(atPath: bare.linkedDoneURL.path), "투때가 없으면 아무것도 쓰지 않는다")
+
+// 끝낸 시각에 새 할 일이 들어오면 다시 울린다. 이미 지난 시각은 건드리지 않는다
+hand(dentist + #",{"id":"p","date":"2026-12-15","time":"10:00","name":"지난 것"}"#)
+var again = DayState(done: [stamp(three), stamp(d0 + 600)])
+check(again.revive(try! hub.loadSettings(), tue + 14 * 3600) && again.done == [stamp(d0 + 600)], "앞으로 올 시각만 다시 연다")
+check(!again.revive(try! hub.loadSettings(), tue + 14 * 3600), "바꿀 것이 없으면 그대로")
+
+// 연결을 켤 때 이미 지난 할 일은 놓친 것으로 치지 않는다
+let late = temp(), nowDay = dayString(Date())
+try! late.saveSettings({ var s = Settings(); s.tooddae = false; return s }())
+hand(#"{"id":"q","date":"\#(nowDay)","time":"00:00","name":"지난 것"}"#, to: late)
+try! late.updateSettings { $0.tooddae = true }
+check(late.loadState().skipped == [stamp(dayStart(Date()))], "켤 때 지난 것은 넘긴다")
 
 // 켜 둔 채 시간대가 바뀌면 그곳 시각을 따른다
 let zone = ProcessInfo.processInfo.environment["TZ"]

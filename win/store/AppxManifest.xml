@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Store에 내는 묶음. {…}는 build.ps1 -Store가 채운다. Name과 Publisher는 Partner Center에서 이름을 잡으면 나오는 값으로 바꾼다 -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5" xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10" xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" IgnorableNamespaces="uap uap5 uap10 desktop desktop4 rescap">
+  <Identity Name="{name}" Publisher="{publisher}" Version="{version}.0" ProcessorArchitecture="{arch}"/>
+  <Properties><DisplayName>ms-resource:app</DisplayName><PublisherDisplayName>HIGHSOUL STUDIO</PublisherDisplayName><Logo>store\StoreLogo.png</Logo></Properties>
+  <Resources><Resource Language="en"/><Resource Language="ko"/><Resource Language="ja"/><Resource Language="zh-Hans"/><Resource Language="zh-Hant"/></Resources>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+  <Applications>
+    <Application Id="App" Executable="DynyamicApp.exe" desktop4:SupportsMultipleInstances="true" uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
+      <uap:VisualElements DisplayName="ms-resource:app" Description="ms-resource:app" BackgroundColor="transparent" Square150x150Logo="store\Square150x150Logo.png" Square44x44Logo="store\Square44x44Logo.png"/>
+      <Extensions>
+        <!-- 이름을 바꾸면 host.cpp의 host_startup이 찾지 못한다 -->
+        <desktop:Extension Category="windows.startupTask" Executable="DynyamicApp.exe" EntryPoint="Windows.FullTrustApplication"><desktop:StartupTask TaskId="Dynyamic" Enabled="false" DisplayName="ms-resource:app"/></desktop:Extension>
+        <!-- 명령. Application을 따로 만들면 거기서는 위의 시작 작업이 보이지 않는다. Subsystem이 없으면 콘솔에 글이 나오지 않는다(uap3에는 쓸 수 없다) -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="dynyamic.exe" EntryPoint="Windows.FullTrustApplication"><uap5:AppExecutionAlias desktop4:Subsystem="console"><uap5:ExecutionAlias Alias="dynyamic.exe"/></uap5:AppExecutionAlias></uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

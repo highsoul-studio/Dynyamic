@@ -14,6 +14,11 @@ let play: [(String, Double, String)] = [
     ("ask-alarm", 2.5, "'cat','hi','tickle',{item:'bowtie',bg:'day'}"), ("ask-quiet", 3.8, "'bear','hi','bear',{item:'nightcap',bg:'night'}"), ("ask-santa", 3.2, "'dog','hi','dance',{item:'santa',bg:'snow'}"),
     ("install", 4.4, "'dog','hi',0,{item:'furoshiki',bg:'day'}"), ("connect", 2.6, "'duck','hi','duck',{item:'headphone',bg:'sea'}"),
     ("undo", 4, "'duck','late',0,{}"), ("quiet", 2.8, "'rabbit','hi','hide',{}"), ("sound", 3.2, "'cat','hi','dance',{coat:1,item:'headphone',bg:'city'}"),
+    ("setup-1", 0.1, "'cat','hi',0,{item:'bell',bg:'sunset',size:[328,126]}"),
+    ("setup-2", 0.1, "'dog','hi',0,{item:'propeller',bg:'day',size:[328,126]}"),
+    ("setup-3", 0.1, "'rabbit','hi',0,{item:'clover',bg:'blossom',size:[328,126]}"),
+    ("setup-4", 0.1, "'bear','hi','bear',{item:'nightcap',bg:'night',size:[328,126]}"),
+    ("setup-5", 0.1, "'duck','hi',0,{item:'snorkel',bg:'sea',size:[328,124]}"),   // 윈도우 설치 창의 옆 그림(tools/pics.sh setup)
     ("sleep", 3.8, "'bear','hi','bear',{coat:1,item:'nightcap',bg:'night'}"), ("help", 4, "'cat','late',0,{}")]
 // 옷 갈아입기: 다섯이 1초마다 다른 색·소품·배경으로
 let dress = """
@@ -25,9 +30,9 @@ duck:[[1,'tube','sea'],[0,'party','city'],[2,'rainhat','forest'],[1,'crown','blo
 """
 let js = """
 (() => {
-  const size = \(size), mk = (who, scene, pet, o) => { const [w, h] = size[scene], c = document.createElement('canvas'); c.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px`; document.body.append(c); const p = PLAY.play(c, who, scene, { bg: 'auto', ...o }); p.stop(); if (pet) p.poke(pet); return { c, p, w, h }; };
+  const size = \(size), mk = (who, scene, pet, o) => { const [w, h] = o.size || size[scene], c = document.createElement('canvas'); c.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px`; document.body.append(c); const p = PLAY.play(c, who, scene, { bg: 'auto', ...o }); p.stop(); if (pet) p.poke(pet); return { c, p, w, h, r: o.size ? 0 : 24 }; };
   const page = (w, h) => { const m = document.createElement('canvas'); m.width = w * 2; m.height = h * 2; const g = m.getContext('2d'); g.scale(2, 2); return { m, g }; };
-  const put = (g, a, x) => { g.save(); g.beginPath(); g.roundRect(x, 0, a.w, a.h, 24); g.clip(); g.drawImage(a.c, x, 0, a.w, a.h); g.restore(); }, png = m => m.toDataURL().slice(22);
+  const put = (g, a, x) => { g.save(); g.beginPath(); g.roundRect(x, 0, a.w, a.h, a.r); g.clip(); g.drawImage(a.c, x, 0, a.w, a.h); g.restore(); }, png = m => m.toDataURL().slice(22);
   window.one = (...a) => { const t = mk(...a), { m, g } = page(t.w, t.h); return i => { t.p.draw(i / 12); g.clearRect(0, 0, t.w, t.h); put(g, t, 0); return png(m); }; };
   window.wear = d => { const q = Object.entries(d).map(([w, v]) => v.map(([coat, item, bg]) => mk(w, 'ten', 0, { coat, item, bg }))), W = 234, { m, g } = page(W * 5 - 14, 212); return i => { g.clearRect(0, 0, 9999, 999); q.forEach((v, k) => { const a = v[((i - k + 72) % 72) / 12 | 0]; a.p.draw(.65 + (i % 36) / 12); put(g, a, k * W); }); return png(m); }; };
 })()
@@ -38,7 +43,7 @@ let cards: [(String, Double, String, Double, Double, Double, [String: Any], Stri
 
 let now = (Date().timeIntervalSince1970 * 1000).rounded() / 1000   // 카드가 보는 지금. 뽑는 순서와 상관없이 남은 시간이 늘 같다
 struct Job { let name: String, frames: Int, start: String, card: (Double, Double)? }
-var jobs = play.map { Job(name: $0.0, frames: Int($0.1 * 12), start: "window.F=one(\($0.2));0", card: nil) }
+var jobs = play.map { Job(name: $0.0, frames: max(1, Int($0.1 * 12)), start: "window.F=one(\($0.2));0", card: nil) }
 jobs.append(Job(name: "dress", frames: 72, start: "window.F=wear(\(dress));0", card: nil))
 for (l, label) in names { let s = str[l]!; for (n, sec, kind, w, h, left, look, pet) in cards {
     let row = { (t: String, n: String, m: Double) -> [String: Any] in ["day": "", "time": t, "label": n, "target": (now + m * 60) * 1000] }

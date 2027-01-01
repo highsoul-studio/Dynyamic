@@ -6,11 +6,11 @@
 :root{color-scheme:light dark;
   --wb:#fff;--side:#f2f5fa;--wi:#171a21;--ws:#5b6271;--wl:#e6e9f0;--fill:#eff2f7;--ac:#2160c6;--onac:#fff;--red:#c23a2c;--ok:#1d7a45;--yel:#ffd25a;
   --navh:#e6ebf4;--navon:#fff;--rowh:#f3f7fe;--mute:#6a7181;--sw:#8b94a5;--segon:#fff;--dash:#8c97ab;--pick:#e1ecfd;--edge:#1a2a4a3d;--pop:#fff;
-  --num:ui-rounded,-apple-system,"Apple SD Gothic Neo","Hiragino Sans","PingFang SC",sans-serif;--txt:-apple-system,"Apple SD Gothic Neo","Hiragino Sans","PingFang SC",sans-serif}
+  --txt:-apple-system,"Apple SD Gothic Neo","Hiragino Sans","PingFang SC","Noto Sans KR","Malgun Gothic","Noto Sans JP","Yu Gothic UI","Noto Sans SC","Microsoft YaHei UI",sans-serif;--num:ui-rounded,var(--txt)}
 @media(prefers-color-scheme:dark){:root{
   --wb:#191c24;--side:#13161d;--wi:#f0f2f7;--ws:#a7afbf;--wl:#2b303c;--fill:#262b37;--ac:#6ba2f8;--onac:#0c1424;--red:#ff8d7d;--ok:#6fd39a;
   --navh:#20252f;--navon:#2a3040;--rowh:#20263a;--mute:#8f97a8;--sw:#616b80;--segon:#3b4457;--dash:#6f7a90;--pick:#24375c;--edge:#000000c0;--pop:#232834}.ask{--fill:#394152}}
-:root:lang(zh-Hant){--num:ui-rounded,-apple-system,"PingFang TC",sans-serif;--txt:-apple-system,"PingFang TC",sans-serif}
+:root:lang(ja){--txt:-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Noto Sans KR","Malgun Gothic","Noto Sans SC","Microsoft YaHei UI",sans-serif}:root:lang(zh){--txt:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei UI","Noto Sans TC","Microsoft JhengHei UI","Noto Sans KR","Malgun Gothic",sans-serif}:root:lang(zh-Hant){--txt:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei UI","Noto Sans SC","Microsoft YaHei UI","Noto Sans KR","Malgun Gothic",sans-serif}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden}
 body{display:grid;grid-template-columns:176px minmax(0,1fr);background:var(--wb);color:var(--wi);font:14px/1.4 var(--txt);-webkit-user-select:none;user-select:none;cursor:default}
@@ -143,12 +143,12 @@ h2 button{color:var(--ac);font-weight:600;padding:6px 0 6px 8px}
 @media(max-width:760px){.tl{gap:8px}.dot::before{left:-4px;right:-4px}}
 /* 카드 한 장(alarm.html과 같은 크기와 글자). 바깥에서 줄여 쓴다 */
 .cd{position:absolute;top:0;left:0;transform-origin:0 0;overflow:hidden;color:#fff;font-family:var(--num)}
-.cd .t{position:relative;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.cd .s{position:relative;color:#ece7f0}
+.cd .t{position:relative;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.cd .s{position:relative;color:#ece7f0;line-height:1.3;text-wrap:balance}
 .cd.ten{padding:52px 30px 0}.ten .t{font-size:40px;margin-bottom:6px}.ten .s{font-size:20px;max-width:200px}
-.cd.five{padding:56px 40px 0}.five .t{font-size:62px;margin-bottom:8px}.five .s{font-size:22px;max-width:370px}
-.cd.two,.cd.late{text-align:center;padding-top:282px}.two .t{font-size:76px;margin-top:6px}.late .t{font-size:62px;margin-top:6px;padding:7px 0;color:#ffb3a6}.two .s,.late .s{font-size:21px}
-.cd u{position:absolute;bottom:24px;left:0;right:0;text-decoration:none}.cd u i{display:inline-block;font-style:normal;margin:0 5px;padding:11px 30px;font-size:19px;font-weight:700;border-radius:12px;background:var(--yel);color:#33281a}.cd u i+i{background:#ffffff2b;color:#fff}
-.cd.ok{text-align:center;padding:74px 34px 0 176px}.ok .t{font-size:27px}.ok .s{font-size:17px;margin-top:6px}
+.cd.five{padding:56px 40px 0}.five .t{font-size:62px;margin-bottom:8px}.five .s{font-size:22px;max-width:352px}
+.cd.two,.cd.late{text-align:center;padding-top:276px}.two .t{font-size:76px;margin-top:6px}.late .t{font-size:62px;margin-top:6px;padding:7px 0;color:#ffb3a6}.two .s,.late .s{font-size:21px}
+.cd u{position:absolute;bottom:24px;left:0;right:0;text-decoration:none}.cd u i{display:inline-block;font-style:normal;margin:0 5px;padding:11px 30px;font-size:19px;line-height:1.2;font-weight:700;border-radius:12px;background:var(--yel);color:#33281a}.cd u i+i{background:#ffffff2b;color:#fff}
+.cd.ok{text-align:center;padding:74px 34px 0 176px}.ok .t{font-size:27px;line-height:1.3}.ok .s{font-size:17px;margin-top:6px}
 .cd.rest{padding:50px 0 0 24px}.rest .t{font-size:38px;margin:2px 0 4px}.rest .s{font-size:17px}
 /* 캐릭터 */
 .scn{display:flex;gap:8px;justify-content:center;align-items:center;margin:2px 0 12px;flex-wrap:wrap}
@@ -186,6 +186,7 @@ h2 button{color:var(--ac);font-weight:600;padding:6px 0 6px 8px}
 .tm input::selection{background:transparent}
 .ud{display:grid;margin-left:6px}.ud button{width:28px;height:29px;display:grid;place-items:center;color:var(--ac);border-radius:8px}
 .nm{width:100%;font-size:19px;font-weight:600;border-bottom:2px solid var(--wl);background:none;padding:7px 2px;text-overflow:ellipsis;-webkit-user-select:text;user-select:text}
+@media(max-width:760px){.nm{font-size:18px}}
 .nm:focus{border-color:var(--ac);outline:0}
 ::placeholder{color:var(--mute);opacity:1}
 .fl{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
@@ -280,10 +281,13 @@ function top_(wide) {
 // 칸
 const row = a => { const small = [a.reminders && (a.reminders.length ? f('cards_at', { list: ago(a.reminders) }) : S.cards_no), a.skip?.length && f('skips', { list: few(a.skip) }), a.by === 'cli' && S.by_cli].filter(Boolean).join(', ');
   return `<div class="rw ${a.date ? isNow(a) ? 'no' : '' : a.on ? '' : 'no'}" role="listitem"><button class="op" data-a="open:${E(a.id)}"><b>${E(a.time)}</b><span><i>${E(name(a))}</i>${small ? `<small>${E(small)}</small>` : ''}</span><em>${E(a.date ? when(a.date) : days(a.days))}</em></button>${a.date ? '<span class="sp"></span>' : sw(a.on, 'on:' + E(a.id), `${a.time} ${name(a)}`)}</div>`; };
+// 투때의 할 일. 고치는 곳은 투때라 보기만 한다. 루틴이 날마다 한 줄씩 차지하지 않게 이름과 시각이 같으면 모은다
+const theirs = () => { const g = {}; for (const a of P.theirs) (g[a.time + a.name] ??= { ...a, on: [] }).on.push(a.date);
+  return `<h2>TOODDAE</h2>${line(S.tooddae, sw(P.s.tooddae, 'flip:tooddae', S.tooddae), S.tooddae_cap)}<div role="list">${Object.values(g).map(a => `<div class="rw" role="listitem" data-theirs><div class="op"><b>${E(a.time)}</b><span><i>${E(a.name)}</i></span><em>${E(few(a.on))}</em></div></div>`).join('')}</div>`; };
 const PANE = {
   alarm() {
     const one = P.s.oneoff, wk = P.s.recurring, h = P.s.holidays, off = few(h) || S.holidays_none, list = (l, none) => l.length ? `<div role="list">${l.map(row).join('')}</div>` : `<p class="nt">${E(none)}</p>`;
-    return `<div class="bd"><div class="hd"><h1>${E(S.p_alarm)}</h1>${btn(S.new_alarm, 'new', 'pri')}</div><h2>${E(S.one_day)}</h2>${list(one, S.oneoff_empty)}<h2>${E(S.weekly)}<span>${E(S.holidays)}: ${E(off)}${btn(S.edit, 'hol', '', `aria-label="${E(S.holidays + ' ' + S.edit)}"`)}</span></h2>${list(wk, S.recurring_empty)}</div>`;
+    return `<div class="bd"><div class="hd"><h1>${E(S.p_alarm)}</h1>${btn(S.new_alarm, 'new', 'pri')}</div><h2>${E(S.one_day)}</h2>${list(one, S.oneoff_empty)}<h2>${E(S.weekly)}<span>${E(S.holidays)}: ${E(off)}${btn(S.edit, 'hol', '', `aria-label="${E(S.holidays + ' ' + S.edit)}"`)}</span></h2>${list(wk, S.recurring_empty)}${P.theirs ? theirs() : ''}</div>`;
   },
   cards() {
     const l = P.s.reminders, k = .24;   // 처음 세 장이 보통 창에 꼭 맞는 크기. 더 늘리면 옆으로 넘긴다
@@ -303,8 +307,8 @@ const PANE = {
 };
 
 // 새 버전 줄. U.up: 아직 안 봤으면 없음, wait 기다리는 동안의 문구, v 나온 버전, same 지금이 최신
-const news = () => line(S.news, sw(P.s.news, 'flip:news', S.news), S.news_cap);
-const newer = () => { const { v, wait, same } = U.up || (P.news ? { v: P.news } : {}), b = (t, k, cls, more = '') => btn(t, k, cls, `aria-label="${E(S.new_ver + ' ' + t)}" ${more}`);
+const news = () => P.store ? '' : line(S.news, sw(P.s.news, 'flip:news', S.news), S.news_cap);
+const newer = () => { if (P.store) return line(S.new_ver, btn(S.store_go, 'web:store', 'sec'), f('store_ver', { v: P.version })); const { v, wait, same } = U.up || (P.news ? { v: P.news } : {}), b = (t, k, cls, more = '') => btn(t, k, cls, `aria-label="${E(S.new_ver + ' ' + t)}" ${more}`);
   return line(S.new_ver, `<span class="rg">${wait ? b(S[wait], 'upd', 'sec', 'aria-disabled="true"') : v ? b(S.upd_notes, 'web:releases', 'sec') + b(S.upd_go, 'upd:now', 'pri') : b(S.upd_check, 'upd', 'sec')}</span>`, f(v ? 'upd_new' : same ? 'upd_latest' : 'new_ver_cap', { v: v || P.version })); };
 
 // 카드 시점 목록. 규칙(Core.swift의 checkReminders)을 어기는 값은 고를 수 없게 한다
@@ -364,7 +368,7 @@ const POPS = {
     return `<div class="pp" role="dialog" aria-label="${E(label)}"><div class="cal"><header>${to(-1, LEFT, pop.d.slice(0, 7) <= P.today.slice(0, 7))}<b role="status">${title(0)}</b>${to(1, RIGHT)}</header><div>${wd.map((_, i) => `<span aria-hidden="true">${E(wd[(P.week0 + i + 6) % 7])}</span>`).join('')}${'<i></i>'.repeat(blank)}${Array.from({ length: new Date(y, m, 0).getDate() }, day).join('')}</div></div></div>`;
   },
   bye: () => `<div class="ask" role="alertdialog" aria-modal="true" aria-label="${E(S.uninstall_q)}"><h1>${E(S.uninstall_q)}</h1><p>${E(S.uninstall_info)}</p><div>${btn(S.cancel, 'shut')}${btn(S.delete, 'bye', 'pri bad')}</div></div>`,
-  hello: () => `<div class="ask" role="dialog" aria-modal="true" aria-label="${E(S.hello_t)}"><h1>${E(S.hello_t)}</h1>${line(S.login, sw(P.login, 'login', S.login), S.hello_login)}${news()}<p class="nt">${E(S.hello_later)}</p><div>${btn(S.hello_go, 'shut', 'pri')}</div></div>`   // 처음 열 때 한 번
+  hello: () => `<div class="ask" role="dialog" aria-modal="true" aria-label="${E(P.store ? S.hello_one : S.hello_t)}"><h1>${E(P.store ? S.hello_one : S.hello_t)}</h1>${line(S.login, sw(P.login, 'login', S.login), S.hello_login)}${news()}<p class="nt">${E(P.store ? S.hello_one_later : S.hello_later)}</p><div>${btn(S.hello_go, 'shut', 'pri')}</div></div>`   // 처음 열 때 한 번
 };
 function open_(k) { pop = { k, d: OPT[k]?.v }; nav.inert = mn.inert = true; draw(); (pl.querySelector(k === 'bye' ? '[data-a=shut]' : '[aria-selected=true],[tabindex="0"]') || pl.querySelector('button')).focus(); }
 function shut() { if (!pop) return; const b = anchor(); pop = null; nav.inert = mn.inert = false; pl.classList.remove('dim'); put(pl, ''); b?.setAttribute('aria-expanded', false); b?.focus({ preventScroll: true }); }

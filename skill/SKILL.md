@@ -78,6 +78,7 @@ Each command below goes after `{cmd}`. A date is `today`, `tomorrow` (also `오�
 | The card on the screen now | close a small or large one: `card close` · minimize the final one: `card fold` · open it again: `card open`. The final card has no close: `card fold`, `card snooze`, or `done` |
 | The coming alarms in the notch · the character there reacts, as if petted | `show next` · `show pet` |
 | Open the settings window | `show settings` · at one page: `show settings alarm`, or `cards`, `look`, `ai`, `general` |
+| Alarms that come from TOODDAE (투때), their to-do app: `from_tooddae` in `json`, `null` when nothing comes from there | they ring like the others, and `done [15:30]` also ticks the to-do in TOODDAE (`undo` opens it again) · stop all of them, or ring again: `set tooddae off` · `set tooddae on` |
 | Tell them about new versions without being asked | `set news on` · `set news off`. Once a day the app asks GitHub and shows a new version in the menu and in Settings; installing stays their choice |
 | Is there a new version? · install it, only when they ask to update (the app restarts, alarms and settings stay) | `update` · `update now` |
 | Open the page with all versions and what changed · the license | `show releases` · `show license` |
@@ -93,6 +94,7 @@ Say so, offer the closest thing, and do that only after the user says yes.
 
 - Monthly, yearly, every other week, every few minutes, or weekly with an end: offer a one-time alarm for the next date, or a weekly one.
 - Own pictures, more than one own sound at a time, music from the internet or a streaming app (only a file on this Mac), a sound that repeats on a small or large card, a volume apart from the Mac's, alarms on a phone or in a calendar.
+- Moving, renaming, removing or retiming one alarm that came from TOODDAE, or adding a to-do there: the user does that in TOODDAE, and it follows here by itself.
 - Quiet time with an exception, or one that starts later.
 - A character, an outfit or a sound for one alarm only: these are the same for every alarm; only the card times can differ. Taking turns between some of the characters: it is one, or random among all five.
 - Installing a new version by itself, or going back to an older one.

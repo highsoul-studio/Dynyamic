@@ -1,21 +1,11 @@
-import AppKit
-import WebKit
-import UniformTypeIdentifiers
+import Foundation
 
 /// 설정 창의 칸
 let panes = ["alarm", "cards", "look", "ai", "general"]
 
-/// 창 밖의 것을 연다: 릴리스 페이지, 라이선스, macOS의 알림 설정
-func openOutside(_ what: String) {
-    switch what {
-    case "releases": NSWorkspace.shared.open(URL(string: "https://github.com/highsoul-studio/Dynyamic/releases")!)
-    case "license": NSWorkspace.shared.open(resources.appendingPathComponent("LICENSE.txt"))
-    default: NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=" + appID)!)
-    }
-}
-
 /// 설정 창. 화면은 web/settings.html 하나가 그린다. 여기서는 지금 값을 넘기고, 화면이 시킨 일({do: 이름, …})을 하고 답한다
-final class SettingsModel: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, NSWindowDelegate {
+/// 창과 웹 화면 자체는 운영체제마다 다르다(Sheet: 맥은 Mac.swift, 윈도우는 win/)
+final class SettingsModel {
     var onChange: () -> Void = {}
     var onPreview: (String) -> Void = { _ in }
     var onUninstall: () throws -> Void = uninstall
@@ -25,8 +15,7 @@ final class SettingsModel: NSObject, WKScriptMessageHandlerWithReply, WKNavigati
     var onFront: () -> Void = {}                // 창이 앞에 왔다. macOS의 허락이 그사이 바뀌었을 수 있다
     var onUpdate: () throws -> Void = Update.handOff
     var news: String?                           // 나온 것으로 확인된 새 버전
-    private(set) var window: NSWindow?
-    private(set) var web: WKWebView?
+    private(set) var sheet: Sheet?
     private var ready = false, sent = Data()
     private var go: [String: Any] = ["n": 0, "pane": "alarm"]     // 창 밖에서 고른 칸. n이 바뀌면 화면이 그 칸을 연다
     private var removed: [String: Any]?     // 되돌리기에 쓰는, 방금 지운 알람
@@ -35,68 +24,44 @@ final class SettingsModel: NSObject, WKScriptMessageHandlerWithReply, WKNavigati
 
     /// ask: 「앱을 지울까요?」까지 띄운다. hello: 처음 열 때 묻는 두 가지. say: 열고 나서 알릴 말
     func open(_ pane: String? = nil, add: Bool = false, ask: Bool = false, hello: Bool = false, say: String = "") {
-        if window == nil { build() }
+        if sheet == nil { build() }
         if let pane { go = ["n": (go["n"] as! Int) + 1, "pane": pane, "add": add, "ask": ask, "hello": hello, "say": say] }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        sheet?.front()
         sync()
     }
 
-    func build() {
-        let cfg = WKWebViewConfiguration()
-        cfg.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "app")
-        let v = Page(frame: NSRect(x: 0, y: 0, width: 820, height: 640), configuration: cfg)
-        v.registerForDraggedTypes([.fileURL])
-        v.onDrop = { [weak self] in self?.adopt($0) }
-        v.setValue(false, forKey: "drawsBackground")
-        v.navigationDelegate = self
-        let grip = Grip(frame: NSRect(x: 0, y: v.isFlipped ? 0 : 640 - 28, width: 820, height: 28))
-        grip.autoresizingMask = [.width, v.isFlipped ? .maxYMargin : .minYMargin]
-        v.addSubview(grip)
-        let w = NSWindow(contentRect: v.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-        w.contentView = v
-        w.contentMinSize = NSSize(width: 700, height: 480)
-        w.titlebarAppearsTransparent = true
-        w.titleVisibility = .hidden
-        w.isReleasedWhenClosed = false
-        w.collectionBehavior = [.moveToActiveSpace]
-        w.delegate = self
-        if !w.setFrameUsingName("settings") { w.center() }
-        w.setFrameAutosaveName("settings")     // 옮기거나 키운 자리를 기억한다
-        (window, web) = (w, v)
-        let dir = resources.appendingPathComponent("web")
-        v.loadFileURL(dir.appendingPathComponent("settings.html"), allowingReadAccessTo: dir)
-    }
+    func build() { sheet = Sheet(self) }
 
     /// 닫으면 화면을 통째로 버린다. 닫힌 동안 메모리와 전력을 쓰지 않는다
-    func windowWillClose(_ n: Notification) {
-        web?.configuration.userContentController.removeAllScriptMessageHandlers()
-        (window, web, ready, removed) = (nil, nil, false, nil)
+    func closed() {
+        (sheet, ready, removed) = (nil, false, nil)
         go = ["n": go["n"]!, "pane": "alarm"]
     }
-    func windowDidBecomeKey(_ n: Notification) { onFront() }
-    func webView(_ v: WKWebView, didFinish _: WKNavigation!) { ready = true; sent = Data(); sync() }
-    func webViewWebContentProcessDidTerminate(_ v: WKWebView) { ready = false; v.reload() }
+    /// 화면을 다 읽었다(true). 화면이 죽어 다시 읽는 중이다(false)
+    func loaded(_ on: Bool) { ready = on; sent = Data(); if on { sync() } }
 
     /// 앱이 1초마다 부른다. 창이 보이고 달라진 것이 있을 때만 넘긴다
     func sync() {
-        guard ready, let web, let window, window.isVisible else { return }
+        guard ready, let sheet, sheet.visible else { return }
         var p: [String: Any] = ["s": json(settings), "peek": peek(), "lang": lang, "today": dayString(Date()), "login": LoginItem.isOn, "broken": settingsBroken, "sounds": sounds, "mine": OwnSound.url.map(OwnSound.name) ?? "", "ringing": ringing(), "blocked": bannerBlocked(), "go": go,
-            "ai": Dictionary(uniqueKeysWithValues: AI.allCases.map { ($0.rawValue, $0.state) }), "week0": Calendar.current.firstWeekday - 1, "version": Update.current, "news": news ?? ""]
+            "ai": Dictionary(uniqueKeysWithValues: AI.allCases.map { ($0.rawValue, $0.state) }), "week0": Calendar.current.firstWeekday - 1, "version": Update.current, "news": news ?? "", "store": !selfUpdate]
+        // 투때가 넘긴 할 일. 파일이 없으면 화면에 그 자리를 두지 않는다
+        if FileManager.default.fileExists(atPath: store.linkedURL.path) {
+            p["theirs"] = settings.linked.filter { !$0.done && $0.date >= dayString(Date()) }.sorted { ($0.date, $0.time) < ($1.date, $1.time) }.map { ["date": $0.date, "time": $0.time, "name": $0.name] }
+        }
         let d = try! JSONSerialization.data(withJSONObject: p, options: .sortedKeys)
         if d == sent { return }
         sent = d
-        window.title = t("settings").replacingOccurrences(of: "…", with: "")
+        sheet.title(t("settings").replacingOccurrences(of: "…", with: ""))
         p["S"] = S
-        web.evaluateJavaScript("set('\(try! JSONSerialization.data(withJSONObject: p).base64EncodedString())')")
+        sheet.js("set('\(try! JSONSerialization.data(withJSONObject: p).base64EncodedString())')")
     }
 
     // MARK: 화면이 시킨 일
 
-    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-        let b = m.body as? [String: Any] ?? [:]
-        if b["do"] as? String == "update" { return update(b["now"] as? Bool ?? false) { replyHandler($0, nil) } }
-        do { replyHandler(try run(b), nil) } catch { replyHandler(["error": say(error)], nil) }
+    func handle(_ b: [String: Any], _ reply: @escaping ([String: Any]) -> Void) {
+        if b["do"] as? String == "update" { return update(b["now"] as? Bool ?? false, reply) }
+        do { reply(try run(b)) } catch { reply(["error": say(error)]) }
     }
     private func say(_ e: Error) -> String {
         (e as? CLIError)?.message ?? (settingsBroken || e is DecodingError ? t("broken") : t("save_err", ["err": e.localizedDescription]))
@@ -122,7 +87,7 @@ final class SettingsModel: NSObject, WKScriptMessageHandlerWithReply, WKNavigati
             try change { $0.sound = v }
             ring()
             sync()
-        } catch { web?.callAsyncJavaScript("toast(text)", arguments: ["text": say(error)], in: nil, in: .page) }
+        } catch { sheet?.toast(say(error)) }
     }
 
     func change(_ f: (inout Settings) throws -> Void) throws {
@@ -158,15 +123,12 @@ final class SettingsModel: NSObject, WKScriptMessageHandlerWithReply, WKNavigati
         case "off": try store.update { $0.setOff(!$0.isOff(now), now) }; onChange()
         case "login": try LoginItem.set(!LoginItem.isOn); sync()
         case "ai": if let a = AI(rawValue: str("name")) { try a.set(on || !a.isOn); sync() }
-        case "copy": NSPasteboard.general.clearContents(); NSPasteboard.general.setString(AI.prompt, forType: .string)
+        case "copy": copyText(AI.prompt)
         case "show": if showNames.values.contains(str("kind")) { onPreview(str("kind")) }
         case "ring": if ringing() { hush() } else { ring() }; sync()
-        case "file":
-            let p = NSOpenPanel()
-            p.allowedContentTypes = OwnSound.types.compactMap { UTType(filenameExtension: $0) }
-            if let w = window { p.beginSheetModal(for: w) { [weak self] r in if r == .OK, let f = p.url { self?.adopt(f) } } }
+        case "file": sheet?.pickFile { [weak self] in self?.adopt($0) }
         case "open": openOutside(str("what"))
-        case "uninstall": do { try onUninstall() } catch let e as NSError { throw CLIError(message: e.localizedDescription) }
+        case "uninstall": do { try onUninstall() } catch { throw CLIError(message: error.localizedDescription) }
         default: break
         }
         return [:]
@@ -187,26 +149,6 @@ final class SettingsModel: NSObject, WKScriptMessageHandlerWithReply, WKNavigati
         if let n = sameNote(x.once.map { clash($0, in: settings) } ?? clash(x.weekly!, in: settings)) { r["note"] = n }
         return r
     }
-}
-
-/// 소리 파일을 창 어디에 끌어다 놓아도 받는다. 글 칸에 글을 끌어 넣는 것 따위는 웹 화면에 맡긴다
-private final class Page: WKWebView {
-    var onDrop: (URL) -> Void = { _ in }
-    private func file(_ i: NSDraggingInfo) -> URL? { (i.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first }
-    private func hint(_ on: Bool) { evaluateJavaScript("document.body.classList.toggle('drop', \(on))") }
-    override func draggingEntered(_ i: NSDraggingInfo) -> NSDragOperation { guard file(i) != nil else { return super.draggingEntered(i) }; hint(true); return .copy }
-    override func draggingUpdated(_ i: NSDraggingInfo) -> NSDragOperation { file(i) != nil ? .copy : super.draggingUpdated(i) }
-    override func draggingExited(_ i: NSDraggingInfo?) { hint(false); super.draggingExited(i) }
-    override func prepareForDragOperation(_ i: NSDraggingInfo) -> Bool { file(i) != nil || super.prepareForDragOperation(i) }
-    override func performDragOperation(_ i: NSDraggingInfo) -> Bool {
-        guard let f = file(i) else { return super.performDragOperation(i) }
-        hint(false); onDrop(f); return true
-    }
-}
-
-/// 창 위 끝을 잡으면 창이 움직인다. 웹 화면이 그 자리까지 차 있어서 따로 둔다
-private final class Grip: NSView {
-    override func mouseDown(with e: NSEvent) { if e.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: e) } }
 }
 
 // MARK: - 화면과 주고받는 알람 (settings.json의 한 줄과 같은 모양. date가 있으면 하루 알람)
@@ -241,11 +183,16 @@ private func put(_ a: [String: Any], from: [String: Any]?, in s: inout Settings)
     var x = a
     if let from, let old = take(from["id"] as? String ?? "", from: &s) {
         x = old
-        for k in Set(a.keys).union(from.keys) where (a[k] as? NSObject) != (from[k] as? NSObject) { x[k] = a[k] }
+        for k in Set(a.keys).union(from.keys) where !same(a[k], from[k]) { x[k] = a[k] }
     }
     let new = try alarm(x)
     if let o = new.once { s.oneoff.append(o); s.oneoff.sort { ($0.date, $0.time) < ($1.date, $1.time) } }
     if let r = new.weekly { s.recurring.append(r); s.recurring.sort { $0.time < $1.time } }
+}
+
+private func same(_ a: Any?, _ b: Any?) -> Bool {
+    func d(_ v: Any?) -> Data? { try? JSONSerialization.data(withJSONObject: [v ?? NSNull()], options: .sortedKeys) }
+    return d(a) == d(b)
 }
 
 func sameNote(_ names: [String]) -> String? {
@@ -264,14 +211,5 @@ func customTagText(_ list: [Reminder]) -> String {
 func uninstall() throws {
     for a in AI.allCases where a.isOn { try a.set(false) }
     try LoginItem.set(false)
-    let app = Bundle.main.bundleURL
-    // 뒤의 둘은 macOS가 화면(웹 뷰)을 위해 만든 임시 폴더다
-    let caches = ["WebKit", "Caches"].map { home.appendingPathComponent("Library/\($0)/\(appID)") }.filter { FileManager.default.fileExists(atPath: $0.path) }
-    NSWorkspace.shared.recycle([root, app] + caches) { moved, _ in
-        DispatchQueue.main.async {
-            UserDefaults.standard.removePersistentDomain(forName: appID)     // 설정 창의 크기와 자리
-            if moved[app] == nil { NSWorkspace.shared.activateFileViewerSelecting([app]) }   // 권한이 없어 못 옮기면 직접 버리게 보여 준다
-            NSApp.terminate(nil)
-        }
-    }
+    leave()
 }

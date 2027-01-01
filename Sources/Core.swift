@@ -1,4 +1,9 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+func wide<R>(_ s: String, _ f: (UnsafePointer<WCHAR>) -> R) -> R { s.withCString(encodedAs: UTF16.self, f) }
+func winError() -> Error { NSError(domain: "Windows", code: Int(GetLastError())) }
+#endif
 
 // MARK: - settings.json
 
@@ -171,9 +176,17 @@ func applyLook(_ key: String, _ value: String, to l: inout Look) -> (String, [St
     return nil
 }
 
-/// macOS에 들어 있는 경고음(/System/Library/Sounds). 소리 파일을 따로 넣지 않는다
-let sounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
-/// 고를 수 있는 소리. mac: macOS 설정에서 고른 경고음, mine: 사용자가 넣은 파일(Env의 OwnSound)
+/// 컴퓨터에 들어 있는 소리(맥은 /System/Library/Sounds, 윈도우는 C:\Windows\Media). 소리 파일을 따로 넣지 않는다. soundOn: 고른 것 없이 켰을 때
+/// 새 버전을 앱이 스스로 받는가. 스토어에서 받은 앱은 스토어가 바꾼다(윈도우의 runApp·runCLI 앞에서 정한다)
+var selfUpdate = true
+#if WINUI
+let sounds = ["Alarm", "Ring"].flatMap { n in (1...10).map { n + ($0 < 10 ? "0" : "") + String($0) } } + ["chimes", "chord", "ding", "notify", "tada"], soundOn = "chimes"
+let linkable = false   // TOODDAE는 맥에만 있다
+#else
+let linkable = true
+let soundOn = "Glass", sounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
+#endif
+/// 고를 수 있는 소리. mac: 맥이나 윈도우의 기본 소리, mine: 사용자가 넣은 파일(Env의 OwnSound)
 let soundChoices = ["off", "mac", "mine"] + sounds
 
 struct Settings: Codable, Equatable {
@@ -191,7 +204,12 @@ struct Settings: Codable, Equatable {
     var banner = false      // 카드가 뜰 때 macOS 알림도 보낸다
     var again = false       // 마지막 카드가 떠 있는 동안 소리를 되풀이한다
     var news: Bool?         // 새 버전이 나왔는지 하루에 한 번 물어본다. 없음 = 처음 열 때 아직 묻지 않았다
+    var tooddae = true      // 투때가 넘긴 할 일도 울린다
     var look = Look()
+    /// 투때가 넘긴 할 일. Store가 읽을 때 채운다. 설정 파일에는 적지 않는다(아래 목록에 없다)
+    var linked: [Linked] = []
+
+    enum CodingKeys: String, CodingKey { case lang, recurring, holidays, oneoff, reminders, overdue, group, dim, screens, menuTime, sound, banner, again, news, tooddae, look }
 
     init() {}
     init(from d: Decoder) throws {
@@ -203,7 +221,7 @@ struct Settings: Codable, Equatable {
         overdue = try get(.overdue, overdue); group = try get(.group, group); dim = try get(.dim, dim)
         screens = try get(.screens, screens); menuTime = try get(.menuTime, menuTime)
         look = try get(.look, look); sound = try get(.sound, sound); banner = try get(.banner, banner)
-        again = try get(.again, again); news = try c.decodeIfPresent(Bool.self, forKey: .news)
+        again = try get(.again, again); tooddae = try get(.tooddae, tooddae); news = try c.decodeIfPresent(Bool.self, forKey: .news)
         reminders = try c.decodeReminders(forKey: .reminders) ?? reminders
         normalize()
     }
@@ -274,6 +292,12 @@ struct DayState: Codable, Equatable {
         off.removeAll { $0 == dayString(now) }
         if on { off += [dayString(addDays(-1, to: now)), dayString(now)] } else { quiet = nil }
     }
+    /// 끝낸 시각에 새 할 일이 들어왔거나 투때에서 다시 열었으면, 앞으로 올 시각에 한해 완료 표시를 걷는다(그대로 두면 조용히 묻힌다). 바꿨으면 true
+    mutating func revive(_ s: Settings, _ now: Date) -> Bool {
+        let c = clock(now), n = done.count
+        done.removeAll { x in unstamp(x).map { m in m * 60 > c && s.linked.contains { !$0.done && $0.minute == m } } ?? false }
+        return done.count != n
+    }
     /// 되돌릴 수 있는 완료: 목록에 있는 것 가운데 가장 나중에 끝낸 것
     func lastDone(in list: [Report]) -> Report? {
         done.reversed().lazy.compactMap(unstamp).compactMap { m in list.first { $0.minute == m } }.first
@@ -325,6 +349,10 @@ func reports(on day: Date, settings s: Settings, defaultName: String) -> [Report
         for r in s.recurring where r.rings(date, key) { add(r.time, r.name, r.reminders) }
     }
     for o in s.oneoff where o.date == date { add(o.time, o.name, o.reminders) }
+    // 끝낸 할 일은 되돌릴 수 있게 남기되, 같은 시각에 남은 할 일이 있으면 그 카드에는 싣지 않는다
+    for x in s.linked where x.date == date && !(x.done && s.linked.contains { !$0.done && $0.date == date && $0.time == x.time }) {
+        add(x.time, x.name, linkedReminders(x.lead, common: s.reminders))
+    }
     return byMinute.keys.sorted().map { Report(minute: $0, names: byMinute[$0]!, reminders: mergeReminders(lists[$0]!)) }
 }
 
@@ -354,6 +382,14 @@ func mergeReminders(_ all: [Reminder]) -> [Reminder] {
     var byLead: [Int: Reminder] = [:]
     for x in all where byLead[x.lead].map({ rank[x.kind]! < rank[$0.kind]! }) ?? true { byLead[x.lead] = x }
     return normalizedReminders(byLead.values.sorted { $0.lead > $1.lead })
+}
+
+/// 「15분 전부터」라고 따로 정한 할 일의 시점: 첫 카드는 그때, 그 뒤는 공통 시점대로. 정하지 않았으면 nil(공통 시점)
+func linkedReminders(_ lead: Int?, common: [Reminder]) -> [Reminder]? {
+    guard let lead else { return nil }
+    let rest = common.filter { $0.lead < lead }
+    let last = lead == 0 || common.contains { $0.kind == .center } && !rest.contains { $0.kind == .center }
+    return [Reminder(lead: lead, kind: last ? .center : .small)] + rest
 }
 
 /// r: 알람 시각까지 남은 초 (지났으면 음수). 지금 들어와 있는 가장 가까운 줄의 카드.
@@ -453,7 +489,11 @@ struct Hover {
 
 // MARK: - 날짜
 
+#if WINUI
+var gregorian = Calendar(identifier: .gregorian)   // 시간대는 syncZone이 넣는다. 윈도우의 Swift는 시간대를 몰라 autoupdatingCurrent가 늘 런던 시각이다
+#else
 let gregorian: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = .autoupdatingCurrent; return c }()   // 켜 둔 채 시간대가 바뀌면 그 시각을 따른다
+#endif
 
 /// 「2026-12-24」. 1초마다 여러 번 부른다. DateFormatter는 만드는 데만 1ms쯤 걸려 쓰지 않는다
 func dayString(_ d: Date) -> String {
@@ -585,13 +625,13 @@ func parseSwitch(_ v: String) -> Bool? {
     }
 }
 
-let settingKeys = ["overdue", "group", "dim", "screens", "menutime", "sound", "repeat", "banner", "news"]
+var settingKeys: [String] { ["overdue", "group", "dim", "screens", "menutime", "sound", "repeat", "banner", "tooddae", "news"].filter { (linkable || $0 != "tooddae") && (selfUpdate || $0 != "news") } }
 
 /// 명령 「set 항목 값」. 범위 밖 값은 맞추지 않고 거절한다(설정 창에서 고를 수 없는 값). 성공이면 nil, 실패면 문구 키와 변수
 func applySetting(_ key: String, _ value: String, to s: inout Settings) -> (String, [String: String])? {
     func range(_ r: ClosedRange<Int>) -> (String, [String: String]) { ("cli_range", ["key": key, "min": "\(r.lowerBound)", "max": "\(r.upperBound)"]) }
     func choice(_ v: String) -> (String, [String: String]) { ("cli_set_value", ["key": key, "values": v]) }
-    switch key {
+    switch settingKeys.contains(key) ? key : "" {
     case "overdue", "group":
         let r = key == "overdue" ? 1...60 : 0...60
         guard let n = Int(value) else { return range(r) }
@@ -601,14 +641,14 @@ func applySetting(_ key: String, _ value: String, to s: inout Settings) -> (Stri
     case "news":
         guard let on = parseSwitch(value) else { return choice("on, off") }
         s.news = on
-    case "dim", "menutime", "banner", "repeat":
+    case "dim", "menutime", "banner", "repeat", "tooddae":
         guard let on = parseSwitch(value) else { return choice("on, off") }
-        s[keyPath: ["dim": \Settings.dim, "menutime": \.menuTime, "banner": \.banner, "repeat": \.again][key]!] = on
+        s[keyPath: ["dim": \Settings.dim, "menutime": \.menuTime, "banner": \.banner, "repeat": \.again, "tooddae": \.tooddae][key]!] = on
     case "screens":
         guard value == "all" || value == "main" else { return choice("all, main") }
         s.screens = value
-    case "sound":   // off · on(고른 것이 없으면 Glass) · 소리 이름. 파일 경로는 부르는 쪽(setSound)이 먼저 mine으로 바꾼다
-        if let on = parseSwitch(value) { s.sound = !on ? "off" : s.sound == "off" ? "Glass" : s.sound; break }
+    case "sound":   // off · on(고른 것이 없으면 soundOn) · 소리 이름. 파일 경로는 부르는 쪽(setSound)이 먼저 mine으로 바꾼다
+        if let on = parseSwitch(value) { s.sound = !on ? "off" : s.sound == "off" ? soundOn : s.sound; break }
         guard let n = soundChoices.first(where: { $0.lowercased() == value.lowercased() }) else { return choice(soundChoices.joined(separator: ", ")) }
         s.sound = n
     default:
@@ -642,6 +682,53 @@ func resolveLang(_ setting: String?, preferred: [String]) -> String {
     return "en"
 }
 
+// MARK: - 투때(TOODDAE)가 넘긴 할 일
+
+/// 할 일 하나. id는 투때가 정한 것을 그대로 돌려준다
+struct Linked: Equatable {
+    var id: String, date: String, time: String, name: String
+    var lead: Int?      // 따로 정한 첫 카드
+    var done: Bool
+    var minute: Int?    // 날짜까지 포함한 분
+}
+
+/// 우리가 남기는 답(tooddae-done.json). 투때는 이것을 읽어 할 일을 완료하거나 되돌린다
+struct LinkedAnswers: Codable, Equatable {
+    struct Answer: Codable, Equatable { var id: String, at: String, done: Bool }
+    var v = 1
+    var seen: String?   // 마지막으로 읽은 목록의 at. 투때는 이것을 보고 제 알림을 끈다
+    var on = true
+    var done: [Answer] = []
+}
+
+func isoTime(_ s: String) -> Date? {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let d = f.date(from: s) { return d }
+    f.formatOptions = [.withInternetDateTime]
+    return f.date(from: s)
+}
+func isoText(_ d: Date) -> String {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return f.string(from: d)
+}
+
+/// 다른 앱이 쓴 파일이라 믿지 않는다. 못 읽을 줄은 그 줄만 버리고, 모르는 형식이면 모두 버린다
+private func parseLinked(_ data: Data) -> (at: String, items: [Linked])? {
+    guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], o["v"] as? Int == 1,
+          let at = o["at"] as? String, isoTime(at) != nil, let list = o["items"] as? [Any] else { return nil }
+    return (at, list.prefix(1000).compactMap { x -> Linked? in
+        guard let x = x as? [String: Any], let id = x["id"] as? String, !id.isEmpty, id.count <= 1000,
+              let date = x["date"] as? String, let day = parseDay(date), let time = x["time"] as? String, let m = parseHHMM(time) else { return nil }
+        return Linked(id: id, date: date, time: formatHHMM(m), name: cleanName(x["name"] as? String ?? ""),
+                      lead: (x["lead"] as? Int).map { min(max($0, 0), 60) }, done: x["done"] as? Bool ?? false, minute: dayStart(day) + m)
+    })
+}
+
+/// 1초마다 불리므로 두 파일이 바뀌었을 때만 다시 읽는다
+private var linkedCache: (key: [String], at: String?, items: [Linked]) = ([], nil, [])
+
 // MARK: - 파일
 
 struct Store {
@@ -651,8 +738,73 @@ struct Store {
 
     /// 파일이 없으면 처음 값. 깨진 파일은 던진다 (기본값으로 덮어쓰지 않게)
     func loadSettings() throws -> Settings {
-        guard FileManager.default.fileExists(atPath: settingsURL.path) else { return Settings() }
-        return try JSONDecoder().decode(Settings.self, from: Data(contentsOf: settingsURL))
+        var s = FileManager.default.fileExists(atPath: settingsURL.path) ? try JSONDecoder().decode(Settings.self, from: Data(contentsOf: settingsURL)) : Settings()
+        if s.tooddae { s.linked = readLinked().items }
+        return s
+    }
+
+    var linkedURL: URL { root.appendingPathComponent("tooddae.json") }            // 투때만 쓴다
+    var linkedDoneURL: URL { root.appendingPathComponent("tooddae-done.json") }   // 우리만 쓴다
+
+    var linkedAt: String? { readLinked().at }   // 지금 읽은 목록이 쓰인 때
+
+    /// 투때의 목록에 우리의 답을 얹는다. 둘이 다르면 더 나중 것을 따른다. 투때에서 먼저 끝낸 것은 뺀다
+    private func readLinked() -> (at: String?, items: [Linked]) {
+        let key = [linkedURL, linkedDoneURL].map { u -> String in
+            #if os(Windows)
+            guard let a = try? FileManager.default.attributesOfItem(atPath: u.path) else { return u.path }
+            return "\(u.path) \(a[.size] ?? 0) \((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
+            #else
+            var st = stat()
+            guard stat(u.path, &st) == 0 else { return u.path }
+            return "\(u.path) \(st.st_ino) \(st.st_size) \(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec)"
+            #endif
+        }
+        if linkedCache.key == key { return (linkedCache.at, linkedCache.items) }
+        linkedCache = (key, nil, [])
+        if let size = (try? FileManager.default.attributesOfItem(atPath: linkedURL.path))?[.size] as? Int, size <= 1 << 20,
+           let list = (try? Data(contentsOf: linkedURL)).flatMap(parseLinked), let at = isoTime(list.at) {
+            let mine = Dictionary(loadAnswers().done.map { ($0.id, $0) }) { $1 }
+            linkedCache.at = list.at
+            linkedCache.items = list.items.compactMap { x in
+                var x = x
+                if let a = mine[x.id], isoTime(a.at).map({ $0 > at }) ?? false { x.done = a.done }
+                return x.done && mine[x.id]?.done != true ? nil : x
+            }
+        }
+        return (linkedCache.at, linkedCache.items)
+    }
+
+    private func loadAnswers() -> LinkedAnswers {
+        (try? JSONDecoder().decode(LinkedAnswers.self, from: Data(contentsOf: linkedDoneURL))) ?? LinkedAnswers()
+    }
+
+    /// 사용자가 카드나 명령으로 끝낸(되돌린) 알람에 할 일이 들어 있으면 투때에 알릴 답을 적는다. 저절로 끝난 것에는 부르지 않는다
+    func decide(_ minute: Int, _ done: Bool, _ now: Date = Date()) throws {
+        try locked {
+            let ids = try loadSettings().linked.filter { $0.minute == minute && $0.done != done }.map(\.id)
+            if ids.isEmpty { return }
+            var a = loadAnswers()
+            a.done = a.done.filter { !ids.contains($0.id) } + Set(ids).sorted().map { .init(id: $0, at: isoText(now), done: done) }
+            try write(a, to: linkedDoneURL)
+        }
+    }
+
+    /// 앱이 읽은 목록을 투때에 알린다. 투때가 그 뒤에 뒤집은 답과 2주가 지난 답은 지운다
+    func ackLinked(_ now: Date = Date()) throws {
+        guard FileManager.default.fileExists(atPath: linkedURL.path) else { return }
+        try locked {
+            let on = try loadSettings().tooddae, list = readLinked(), was = loadAnswers()
+            var a = was
+            a.on = on; a.seen = list.at
+            let raw = (try? Data(contentsOf: linkedURL)).flatMap(parseLinked), at = list.at.flatMap(isoTime)
+            let file = Dictionary((raw?.items ?? []).map { ($0.id, $0.done) }) { a, _ in a }
+            a.done.removeAll { x in
+                guard let t = isoTime(x.at), t > now - 14 * 86400 else { return true }
+                return at.map { $0 > t } ?? false && file[x.id].map { $0 != x.done } ?? false
+            }
+            if a != was { try write(a, to: linkedDoneURL) }
+        }
     }
 
     private func write<T: Encodable>(_ v: T, to file: URL) throws {
@@ -660,10 +812,16 @@ struct Store {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         // 같은 폴더의 임시 파일에 쓰고 이름을 바꾼다(.atomic 은 시스템 임시 폴더를 거쳐, 쓰기 범위가 좁은 환경에서 실패한다)
-        let tmp = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(getpid()).tmp")
+        let tmp = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(ProcessInfo.processInfo.processIdentifier).tmp")
         try e.encode(v).write(to: tmp)
-        guard rename(tmp.path, url.path) == 0 else {
-            let err = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        #if os(Windows)
+        let ok = wide(tmp.path) { a in wide(url.path) { b in MoveFileExW(a, b, DWORD(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) } }
+        let err = winError()
+        #else
+        let ok = rename(tmp.path, url.path) == 0
+        let err = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        #endif
+        guard ok else {
             try? FileManager.default.removeItem(at: tmp)
             throw err
         }
@@ -679,6 +837,7 @@ struct Store {
             let now = Date(), was = nearRows(s, now)
             try change(&s)     // 여기서 던지면 쓰지 않는다
             s.normalize()
+            s.linked = s.tooddae ? readLinked().items : []
             try saveSettings(s)
             // 새로 생긴 알람: 완료로 표시한 때면 표시를 걷고(그대로 두면 조용히 묻힌다), 이미 지난 때면 놓친 것으로 치지 않는다
             var d = loadState()
@@ -700,6 +859,7 @@ struct Store {
             let day = addDays(d, to: now), date = dayString(day), start = dayStart(day), key = weekday(day)
             let rec = s.holidays.contains(date) ? [] : s.recurring.filter { $0.rings(date, key) }.map { ($0.time, $0.id) }
             return (rec + s.oneoff.filter { $0.date == date }.map { ($0.time, $0.id) }).compactMap { x in parseHHMM(x.0).map { Row(minute: start + $0, id: x.1) } }
+                + s.linked.filter { $0.date == date && !$0.done }.compactMap { x in x.minute.map { Row(minute: $0, id: x.id) } }
         })
     }
 
@@ -707,12 +867,20 @@ struct Store {
     /// (.lock은 앱이 켜져 있는 동안 계속 쥐고 있어서 따로 둔다)
     /// 안에서 다시 부르지 않는다(같은 프로세스에서 겹치면 스스로 기다리며 멈춘다)
     private func locked<T>(_ f: () throws -> T) throws -> T {
+        #if os(Windows)
+        let h = wide(root.appendingPathComponent("settings.lock").path) { CreateFileW($0, DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE), DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE), nil, DWORD(OPEN_ALWAYS), DWORD(FILE_ATTRIBUTE_NORMAL), nil) }
+        guard let h, h != INVALID_HANDLE_VALUE else { throw winError() }
+        defer { CloseHandle(h) }   // 닫으면 잠금도 풀린다
+        var o = OVERLAPPED()
+        guard LockFileEx(h, DWORD(LOCKFILE_EXCLUSIVE_LOCK), 0, 1, 0, &o) else { throw winError() }
+        #else
         let fd = open(root.appendingPathComponent("settings.lock").path, O_CREAT | O_RDWR, 0o644)
         guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { close(fd) }   // 닫으면 잠금도 풀린다
         while flock(fd, LOCK_EX) != 0 {
             guard errno == EINTR else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         }
+        #endif
         return try f()
     }
 
